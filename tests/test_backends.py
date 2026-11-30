@@ -520,16 +520,16 @@ def test_reports_are_kept_per_member_and_only_once(backend):
     backend.sign_out()
 
     backend.sign_up("b@example.com", "correct-horse", "bobby")
-    assert backend.my_reports() == {"sighting": set(), "dog": set()}
+    assert backend.my_reports() == {"sighting": set(), "dog": set(), "comment": set()}
     backend.report("sighting", sighting_id, "not_a_dog")
     backend.report("sighting", sighting_id, "spam")  # twice is harmless
     backend.report("dog", rex["id"], "photo")
-    assert backend.my_reports() == {"sighting": {sighting_id}, "dog": {rex["id"]}}
+    assert backend.my_reports() == {"sighting": {sighting_id}, "dog": {rex["id"]}, "comment": set()}
     assert len(backend._reports()) == 2
     backend.sign_out()
 
     backend.sign_in("a@example.com", "correct-horse")  # someone else's reports stay theirs
-    assert backend.my_reports() == {"sighting": set(), "dog": set()}
+    assert backend.my_reports() == {"sighting": set(), "dog": set(), "comment": set()}
 
 
 def test_a_report_needs_a_real_reason_and_thing(backend):
@@ -553,7 +553,7 @@ def test_deleting_a_post_or_dog_removes_its_reports(backend):
     backend.report("dog", rex["id"], "spam")
     backend.delete_sighting(sighting_id)
     backend.delete_dog(rex["id"])
-    assert backend.my_reports() == {"sighting": set(), "dog": set()}
+    assert backend.my_reports() == {"sighting": set(), "dog": set(), "comment": set()}
 
 
 def test_reports_need_a_sign_in(backend):
@@ -655,3 +655,91 @@ def test_apple_sign_in_works_like_google(backend):
         backend.finish_oauth_sign_in("wrong", verifier, "apple")
     with pytest.raises(ValueError):
         backend.start_oauth_sign_in("https://app.example/", "myspace")
+
+
+# --- Likes and comments ----------------------------------------------------------------
+
+def post_by(backend, email, name, share=True):
+    backend.sign_up(email, "correct-horse", name)
+    backend.my_profile()
+    backend.save_profile({**backend.my_profile(), "share_sightings": share})
+    backend.add_sighting("Pug", date(2026, 11, 1))
+    return backend.list_sightings()[0]["id"]
+
+
+def test_likes_and_comments_show_in_the_feed(backend):
+    post = post_by(backend, "a@example.com", "alice")
+    backend.sign_out()
+    backend.sign_up("b@example.com", "correct-horse", "bobby")
+    backend.my_profile()
+    backend.set_like(post, True)
+    backend.set_like(post, True)  # twice is harmless
+    backend.add_comment(post, "  Lovely pug ")
+    (item,) = backend.social_feed()
+    assert len(item["likers"]) == 1
+    assert [(c["username"], c["body"]) for c in item["comments"]] == [("bobby", "Lovely pug")]
+    backend.set_like(post, False)
+    assert backend.social_feed()[0]["likers"] == []
+
+
+def test_you_cannot_like_or_comment_on_a_post_you_cannot_see(backend):
+    private = post_by(backend, "a@example.com", "alice", share=False)
+    backend.sign_out()
+    backend.sign_up("b@example.com", "correct-horse", "bobby")
+    backend.my_profile()
+    with pytest.raises(ValueError):
+        backend.set_like(private, True)
+    with pytest.raises(ValueError):
+        backend.add_comment(private, "hi")
+
+
+def test_only_sharing_members_can_comment_and_stopping_hides_comments(backend):
+    post = post_by(backend, "a@example.com", "alice")
+    backend.sign_out()
+    backend.sign_up("b@example.com", "correct-horse", "bobby")
+    profile = backend.my_profile()
+    backend.save_profile({**profile, "share_sightings": False})
+    with pytest.raises(ValueError, match="sharing"):
+        backend.add_comment(post, "hello")
+    backend.save_profile({**profile, "share_sightings": True})
+    backend.add_comment(post, "hello")
+    backend.save_profile({**profile, "share_sightings": False})  # stops sharing
+    backend.sign_out()
+    backend.sign_in("a@example.com", "correct-horse")
+    assert backend.social_feed()[0]["comments"] == []
+
+
+def test_comments_can_be_removed_by_their_author_or_the_post_owner(backend):
+    post = post_by(backend, "a@example.com", "alice")
+    backend.sign_out()
+    backend.sign_up("b@example.com", "correct-horse", "bobby")
+    backend.my_profile()
+    backend.save_profile({**backend.my_profile(), "share_sightings": True})
+    backend.add_comment(post, "one")
+    backend.add_comment(post, "two")
+    first, second = [c["id"] for c in backend.social_feed()[0]["comments"]]
+    backend.delete_comment(first)
+    backend.sign_out()
+    backend.sign_in("a@example.com", "correct-horse")
+    assert [c["id"] for c in backend.social_feed()[0]["comments"]] == [second]
+    backend.delete_comment(second)  # the post's owner
+    assert backend.social_feed()[0]["comments"] == []
+
+
+def test_comments_can_be_reported_and_go_with_their_post_and_account(backend):
+    post = post_by(backend, "a@example.com", "alice")
+    backend.sign_out()
+    backend.sign_up("b@example.com", "correct-horse", "bobby")
+    backend.my_profile()
+    backend.save_profile({**backend.my_profile(), "share_sightings": True})
+    backend.add_comment(post, "rude")
+    backend.set_like(post, True)
+    comment = backend.social_feed()[0]["comments"][0]["id"]
+    backend.report("comment", comment, "spam")
+    assert backend.my_reports()["comment"] == {comment}
+    with pytest.raises(ValueError):
+        backend.report("comment", 999, "spam")
+    backend.delete_account()  # their comment and like go with them
+    backend.sign_in("a@example.com", "correct-horse")
+    assert backend.social_feed()[0]["comments"] == []
+    assert backend.social_feed()[0]["likers"] == []

@@ -98,13 +98,13 @@ def badge_cards(at: AppTest) -> str:
 
 def test_first_lifer_earns_a_badge(at):
     sign_up(at)
-    assert "Badges (0/34)" in [h.value for h in at.subheader]
+    assert "Badges (0/39)" in [h.value for h in at.subheader]
     assert "Next up</div><b>First lifer</b>" in "".join(m.value for m in at.markdown)
     assert any("Next badge" in c.value and "First lifer" in c.value for c in at.caption)
 
     log_breed(at, "Beagle")
     assert "Badge earned: **First lifer**" in at.success[1].value
-    assert "Badges (1/34)" in [h.value for h in at.subheader]
+    assert "Badges (1/39)" in [h.value for h in at.subheader]
     assert "Earned" in badge_cards(at)
     assert any("Puppy steps" in c.value and "4 more lifers" in c.value for c in at.caption)
 
@@ -1268,3 +1268,30 @@ def test_continue_with_apple_signs_in_on_return(at, monkeypatch):
 def test_cancelled_apple_sign_in_names_apple(monkeypatch):
     back = returning_from_google(monkeypatch, error="access_denied", provider="apple")
     assert "Apple sign-in was cancelled" in back.info[0].value
+
+
+def test_spotted_shows_the_breed_of_the_week(at):
+    sign_up(at)
+    pick = logic.breed_of_the_week(dt.date.today(), set(logic.load_breeds()["breed"]))
+    card = next(m.value for m in at.markdown if "botw-card" in m.value)
+    assert pick in card and "Breed of the week" in card
+    # Spotting it this week earns the Weekly badge.
+    log_breed(at, pick)
+    assert any("Weekly spotter" in s.value for s in at.success)
+    assert "You've spotted it this week" in next(
+        m.value for m in at.markdown if "botw-card" in m.value)
+
+
+def test_social_posts_can_be_liked_and_commented_on(at):
+    sign_up(at)
+    log_breed(at, "Beagle")
+    at.session_state["main_tab"] = "Social"
+    at.run()
+    post_id = at.button[next(i for i, b in enumerate(at.button) if b.key.startswith("like_"))
+                        ].key.split("_")[1]
+    click(at, "Like")
+    assert any(b.label == "Liked · 1" for b in at.button)
+    at.text_input(key=f"commenttext_{post_id}").input("Lovely beagle")
+    click(at, "Post comment")
+    assert any("Lovely beagle" in m.value for m in at.markdown)
+    assert any(e.label == "Comments (1)" for e in at.expander)

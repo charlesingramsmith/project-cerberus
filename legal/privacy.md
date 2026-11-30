@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated: 27 November 2026**
+**Last updated: 30 November 2026**
 
 Derlin is a dog-spotting app: you log the dogs you see and build a life list of breeds. The app lives at app.derlin.app. Its old address, project-cerberus.streamlit.app, keeps working for a few weeks while everyone moves over.
 
@@ -74,9 +74,11 @@ If you send an idea or +1 a planned feature in **Settings**, we keep what you se
 
 ### Reports
 
-If you tap **Report** on a post or a dog profile, we keep which one you reported, the reason you picked and when, linked to your account, so we can review it and hide it for you. The member you reported is never told who reported them. If either of you deletes their account, or the post or dog is deleted, the report is deleted too.
+If you tap **Report** on a post, a comment or a dog profile, we keep which one you reported, the reason you picked and when, linked to your account, so we can review it and hide it for you. The member you reported is never told who reported them. If either of you deletes their account, or the post or dog is deleted, the report is deleted too.
 
 ### Blocks
+
+If you **like** a post, we keep which post and your account, so the post shows a like count (other members see only the number, never who liked). If you **comment** on a post, we keep your comment (up to 300 characters), the post and when you wrote it, and other members who can see that post can read it with your username. You need to be sharing your sightings to comment. If you delete a comment, stop sharing, or the post's owner removes it, it disappears for others; likes and comments on a post go when the post is deleted.
 
 If you block a member, we keep who you blocked, linked to your account, so their posts and dogs stay hidden from you. They aren't told. You can unblock them in **Settings > Privacy**, which deletes that record.
 
@@ -117,9 +119,9 @@ We never sell your information, and we don't share it with advertisers. We would
 
 ## How long we keep it
 
-- **Your account and everything in it** (profile, sightings, photos, dogs, ideas, votes, reports and blocks) is kept until you delete it or ask us to delete your account.
+- **Your account and everything in it** (profile, sightings, photos, dogs, ideas, votes, likes, comments, reports and blocks) is kept until you delete it or ask us to delete your account.
 - **When you delete a sighting**, its photo is deleted too. Deleting a dog deletes its profile.
-- **When you delete your account** in **Settings > Account > Delete my account**, it and everything linked to it (profile, sightings, photos, dogs, tags, ideas, votes, reports and blocks) are deleted straight away. If you ask us by email instead, we'll do the same within **30 days**. Copies in our providers' backups disappear as those backups are replaced, normally within a further 30 days.
+- **When you delete your account** in **Settings > Account > Delete my account**, it and everything linked to it (profile, sightings, photos, dogs, tags, ideas, votes, likes, comments, reports and blocks) are deleted straight away. If you ask us by email instead, we'll do the same within **30 days**. Copies in our providers' backups disappear as those backups are replaced, normally within a further 30 days.
 - **Sign-in records** kept by Supabase for security are deleted on their normal schedule.
 - **Breed names you added** stay on the shared list, no longer linked to you.
 

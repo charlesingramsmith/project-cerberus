@@ -148,13 +148,25 @@ class Backend(Protocol):
     def suggest_feature(self, suggestion: str) -> None:
         """Send a feature idea. Raises ValueError if it's empty or too long."""
 
+    def set_like(self, sighting_id: int, liked: bool) -> None:
+        """Like (or unlike) a post you can see in Social. Liking twice is harmless. Raises
+        ValueError if the post isn't one you can see."""
+
+    def add_comment(self, sighting_id: int, text: str) -> None:
+        """Comment on a post you can see. Only members who share their own sightings can
+        comment. Raises ValueError for an empty or too long comment, a post you can't see,
+        or if you aren't sharing."""
+
+    def delete_comment(self, comment_id: int) -> None:
+        """Remove a comment you wrote, or any comment on one of your posts."""
+
     def report(self, kind: str, item_id: int, reason: str) -> None:
-        """Report a post (kind "sighting") or a dog profile (kind "dog") for the owner to
-        review. reason is a key of logic.REPORT_REASONS. Reporting the same thing twice is
+        """Report a post (kind "sighting"), a dog profile (kind "dog") or a comment (kind
+        "comment") for the owner to review. reason is a key of logic.REPORT_REASONS. Reporting the same thing twice is
         harmless. Raises ValueError for a bad kind or reason, or one that doesn't exist."""
 
     def my_reports(self) -> dict[str, set[int]]:
-        """What the signed-in user has reported: {"sighting": ids, "dog": ids}. Empty if
+        """What the signed-in user has reported: {"sighting": ids, "dog": ids, "comment": ids}. Empty if
         reports can't be read (e.g. the table isn't set up yet)."""
 
     def block_member(self, user_id: str) -> None:
@@ -208,7 +220,8 @@ class Backend(Protocol):
         """Recent sightings from everyone who shares (including you), newest first,
         each with the spotter's username and avatar, its photo_path, its dog_ids and
         "badges": the badges that sighting earned (keys in logic.BADGES_BY_KEY), often
-        none."""
+        none, "likers": the user ids who liked it, and "comments": the comments you can
+        see, oldest first, each {id, user_id, username, body, created_at}."""
 
     def dog_sightings(self, dog_id: int) -> list[dict]:
         """Every sighting the dog is tagged in that Social would show you (yours while
@@ -438,7 +451,7 @@ class SupabaseBackend:
         if not sighting_ids:
             return {}
         try:
-            rows = (self.client.table("sighting_dogs").select("sighting_id, dog_id")
+            rows = (self.client.table("sighting_dogs").select("sighting_id, dog_id, comment_id")
                     .in_("sighting_id", list(sighting_ids)).execute().data)
         except Exception:
             return {}
@@ -592,6 +605,56 @@ class SupabaseBackend:
         self.client.table("feature_suggestions").insert(
             {"suggestion": text, "user_id": user.id}).execute()
 
+    def set_like(self, sighting_id, liked):
+        user = self._require_user()
+        likes = self.client.table("post_likes")
+        if not liked:
+            likes.delete().eq("user_id", user.id).eq("sighting_id", sighting_id).execute()
+            return
+        try:  # liked before: nothing more to do
+            likes.insert({"user_id": user.id, "sighting_id": sighting_id}).execute()
+        except Exception as err:
+            if not _is_duplicate(err):
+                raise
+
+    def add_comment(self, sighting_id, text):
+        user = self._require_user()
+        body = logic.clean_comment(text)
+        # The database only lets sharing members comment, on posts they can see.
+        self.client.table("post_comments").insert(
+            {"user_id": user.id, "sighting_id": sighting_id, "body": body}).execute()
+
+    def delete_comment(self, comment_id):
+        self._require_user()
+        self.client.table("post_comments").delete().eq("id", comment_id).execute()
+
+    def _reactions(self, sighting_ids: list[int]) -> tuple[dict, dict]:
+        """({sighting id: [liker ids]}, {sighting id: [comments]}) for these posts. Both
+        are extras: if the tables can't be read, the posts just have none."""
+        likers: dict[int, list[str]] = {}
+        comments: dict[int, list[dict]] = {}
+        if not sighting_ids:
+            return likers, comments
+        try:
+            for r in (self.client.table("post_likes").select("sighting_id, user_id")
+                      .in_("sighting_id", sighting_ids).execute().data):
+                likers.setdefault(r["sighting_id"], []).append(r["user_id"])
+            rows = (self.client.table("post_comments")
+                    .select("id, sighting_id, user_id, body, created_at")
+                    .in_("sighting_id", sighting_ids)
+                    .order("created_at").order("id").execute().data)
+            names = {p["user_id"]: p["username"] for p in (
+                self.client.table("profiles").select("user_id, username")
+                .in_("user_id", sorted({r["user_id"] for r in rows})).execute().data)
+            } if rows else {}
+        except Exception:
+            return {}, {}
+        for r in rows:
+            comments.setdefault(r["sighting_id"], []).append(
+                {**{k: r[k] for k in ("id", "user_id", "body", "created_at")},
+                 "username": names.get(r["user_id"], "A member")})
+        return likers, comments
+
     def report(self, kind, item_id, reason):
         user = self._require_user()
         logic.check_report(kind, reason)
@@ -606,7 +669,7 @@ class SupabaseBackend:
         user = self._require_user()
         reported = {kind: set() for kind in logic.REPORT_KINDS}
         try:  # reports are extras: if they can't be read, nothing is hidden
-            rows = (self.client.table("reports").select("sighting_id, dog_id")
+            rows = (self.client.table("reports").select("sighting_id, dog_id, comment_id")
                     .eq("user_id", user.id).execute().data)
         except Exception:
             return reported
@@ -747,7 +810,10 @@ class SupabaseBackend:
                    .in_("user_id", ids).order("seen_on").order("id")
                    .execute().data) if ids else []
         milestones = logic.milestone_sightings(history, _listed_breeds())
-        return logic.social_feed(rows, {p["user_id"]: p for p in profiles}, milestones)
+        feed = logic.social_feed(rows, {p["user_id"]: p for p in profiles}, milestones)
+        likers, comments = self._reactions([p["id"] for p in feed])
+        return [{**p, "likers": likers.get(p["id"], []), "comments": comments.get(p["id"], [])}
+                for p in feed]
 
     def dog_sightings(self, dog_id):
         self._require_user()
@@ -913,6 +979,16 @@ class MemoryBackend:
                 raise ValueError("That dog doesn't exist.")
             self._tags().add((sighting_id, dog_id))
 
+    def _drop_reactions(self, sighting_ids=frozenset(), user_id=None) -> None:
+        """Like "on delete cascade": remove likes and comments (and reports of those
+        comments) on these posts, or by this member."""
+        gone = {c["id"] for c in self._comments()
+                if c["sighting_id"] in sighting_ids or c["user_id"] == user_id}
+        self.__dict__["comments"] = [c for c in self._comments() if c["id"] not in gone]
+        self.__dict__["likes"] = {k for k in self._likes()
+                                  if k[1] not in sighting_ids and k[0] != user_id}
+        self.__dict__["reports"] = [r for r in self._reports() if r.get("comment_id") not in gone]
+
     def delete_sighting(self, sighting_id):
         user = self._require_user()
         mine = [s for s in self._sightings if s["id"] == sighting_id and s["user_id"] == user.id]
@@ -922,6 +998,7 @@ class MemoryBackend:
             self.__dict__["tags"] = {t for t in self._tags() if t[0] != s["id"]}
             self.__dict__["reports"] = [r for r in self._reports()
                                         if r.get("sighting_id") != s["id"]]
+            self._drop_reactions(sighting_ids={s["id"]})
 
     def _user_breeds(self) -> dict[str, dict]:
         """lower-case name -> {name, added_by}, like the user_breeds table (whose unique
@@ -1043,10 +1120,52 @@ class MemoryBackend:
         """Rows like the reports table. Made on first use, for backends from before a deploy."""
         return self.__dict__.setdefault("reports", [])
 
+    def _likes(self) -> set[tuple[str, int]]:
+        """(user id, sighting id), like the post_likes table. Made on first use."""
+        return self.__dict__.setdefault("likes", set())
+
+    def _comments(self) -> list[dict]:
+        """Rows like the post_comments table. Made on first use."""
+        return self.__dict__.setdefault("comments", [])
+
+    def _post_you_can_see(self, user: User, sighting_id: int) -> dict:
+        post = next((s for s in self._sightings if s["id"] == sighting_id), None)
+        if post is None or not self._can_see(user, post):
+            raise ValueError("That post isn't available.")  # like row-level security
+        return post
+
+    def set_like(self, sighting_id, liked):
+        user = self._require_user()
+        if not liked:
+            self._likes().discard((user.id, sighting_id))
+            return
+        self._post_you_can_see(user, sighting_id)
+        self._likes().add((user.id, sighting_id))
+
+    def add_comment(self, sighting_id, text):
+        user = self._require_user()
+        body = logic.clean_comment(text)
+        self._post_you_can_see(user, sighting_id)
+        if not self._profiles.get(user.id, {}).get("share_sightings"):
+            raise ValueError("Turn on sharing in Settings > Privacy to comment.")
+        self._comments().append({
+            "id": next(self._ids), "sighting_id": sighting_id, "user_id": user.id,
+            "body": body, "created_at": datetime.now(timezone.utc).isoformat()})
+
+    def delete_comment(self, comment_id):
+        user = self._require_user()
+        owned = {s["id"] for s in self._sightings if s["user_id"] == user.id}
+        self.__dict__["comments"] = [
+            c for c in self._comments() if c["id"] != comment_id
+            or not (c["user_id"] == user.id or c["sighting_id"] in owned)]
+        self.__dict__["reports"] = [r for r in self._reports() if r.get("comment_id") != comment_id
+                                    or any(c["id"] == comment_id for c in self._comments())]
+
     def report(self, kind, item_id, reason):
         user = self._require_user()
         logic.check_report(kind, reason)
         exists = (any(s["id"] == item_id for s in self._sightings) if kind == "sighting"
+                  else any(c["id"] == item_id for c in self._comments()) if kind == "comment"
                   else item_id in self._dogs())
         if not exists:  # like the database's foreign key
             raise ValueError("That post or dog doesn't exist.")
@@ -1093,6 +1212,7 @@ class MemoryBackend:
             r for r in self._reports() if r["user_id"] != user.id
             and r.get("sighting_id") not in mine and r.get("dog_id") not in dogs]
         self.__dict__["blocks"] = {b for b in self._blocks() if user.id not in b}
+        self._drop_reactions(sighting_ids=mine, user_id=user.id)
         for path in [p for p in self._photos() if p.startswith(f"{user.id}/")]:
             del self._photos()[path]
         self._votes = {v for v in self._votes if v[0] != user.id}
@@ -1151,8 +1271,20 @@ class MemoryBackend:
         newest = sorted(visible, key=lambda s: (s.get("created_at", ""), s["id"]),
                         reverse=True)[:limit]
         milestones = logic.milestone_sightings(visible, _listed_breeds())
-        return logic.social_feed(_with_tags(newest, self._tags_by_sighting()), self._profiles,
+        feed = logic.social_feed(_with_tags(newest, self._tags_by_sighting()), self._profiles,
                                  milestones)
+        # Comments like RLS: yours, and those of members who share.
+        comments = [{**{k: c[k] for k in ("id", "user_id", "body", "created_at")},
+                     "username": self._profiles.get(c["user_id"], {}).get("username", "A member")}
+                    for c in self._comments()
+                    if c["user_id"] == user.id
+                    or self._profiles.get(c["user_id"], {}).get("share_sightings")]
+        return [{**p, "likers": sorted(u for u, i in self._likes() if i == p["id"]),
+                 "comments": [c for c in comments if self._comment_post(c["id"]) == p["id"]]}
+                for p in feed]
+
+    def _comment_post(self, comment_id: int) -> int | None:
+        return next((c["sighting_id"] for c in self._comments() if c["id"] == comment_id), None)
 
     def dog_sightings(self, dog_id):
         user = self._require_user()

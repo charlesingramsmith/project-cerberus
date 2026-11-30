@@ -1,8 +1,9 @@
 import base64
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from cerberus import logic, sketches
@@ -864,3 +865,56 @@ def test_delete_confirmed(typed, ok):
                                        ("", False), (None, False), ("0", False), ("no", False)])
 def test_setting_on(value, on):
     assert logic.setting_on(value) is on
+
+
+# --- Breed of the week -----------------------------------------------------------------
+
+def test_breed_of_the_week_is_the_same_all_week_and_a_listed_breed():
+    listed = logic.load_breeds()["breed"].tolist()
+    monday = date(2026, 11, 30)
+    picks = {logic.breed_of_the_week(monday + timedelta(days=d), listed) for d in range(7)}
+    assert len(picks) == 1 and picks <= set(listed)
+    assert logic.week_start(date(2026, 12, 6)) == monday  # Sunday
+    assert logic.week_start(date(2026, 12, 7)) == date(2026, 12, 7)
+
+
+def test_breed_of_the_week_changes_over_the_weeks():
+    listed = logic.load_breeds()["breed"].tolist()
+    picks = {logic.breed_of_the_week(date(2026, 1, 5) + timedelta(weeks=w), listed)
+             for w in range(20)}
+    assert len(picks) > 10
+
+
+def test_weekly_badges_count_different_weeks_only_when_the_breed_matches():
+    listed = set(logic.load_breeds()["breed"])
+    wk1, wk2 = date(2026, 11, 2), date(2026, 11, 9)
+    pick1, pick2 = (logic.breed_of_the_week(d, listed) for d in (wk1, wk2))
+    other = next(b for b in sorted(listed) if b not in (pick1, pick2))
+    rows = [
+        {"id": 1, "breed": pick1, "seen_on": "2026-11-04"},
+        {"id": 2, "breed": pick1, "seen_on": "2026-11-05"},  # same week: counted once
+        {"id": 3, "breed": other, "seen_on": "2026-11-10"},   # not that week's breed
+        {"id": 4, "breed": pick2, "seen_on": "2026-11-12"},
+    ]
+    frame = pd.DataFrame(rows)
+    got = {p.badge.key: p for p in logic.badge_progress(frame, logic.BOTW_BADGES, listed)}
+    assert got["botw-1"].earned_on == "2026-11-04"
+    assert got["botw-4"].have == 2 and not got["botw-4"].earned
+    # No list of verified breeds, no weekly badges.
+    assert not any(p.earned for p in logic.badge_progress(frame, logic.BOTW_BADGES))
+    assert "botw-1" in logic.milestone_sightings([{**r, "user_id": "u"} for r in rows], listed)[1]
+
+
+# --- Comments -------------------------------------------------------------------------
+
+def test_clean_comment_trims_and_checks_length():
+    assert logic.clean_comment("  Lovely dog \n\n\n so cute ") == "Lovely dog\nso cute"
+    for bad in ("", "   ", None, "x" * (logic.MAX_COMMENT_LENGTH + 1)):
+        with pytest.raises(ValueError):
+            logic.clean_comment(bad)
+
+
+def test_comments_can_be_reported_but_not_for_a_photo():
+    logic.check_report("comment", "spam")
+    with pytest.raises(ValueError):
+        logic.check_report("comment", "photo")
