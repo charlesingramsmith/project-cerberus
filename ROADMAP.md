@@ -62,6 +62,8 @@ A guided question flow ("help me identify": size, coat, ears) was considered and
 - [x] **Date and place from a photo** (27 Nov 2026, owner's ask): adding a photo on Spotted! fills in **Date seen** from when it was taken and suggests **Where** as a short place name ("Hyde Park, London"). Both can be changed.
   - `logic.photo_details` reads the photo's EXIF (date taken, GPS) from the original upload, before `prepare_photo` strips it. The spot is rounded to about 100 m and sent to OpenStreetMap's free reverse geocoder, Nominatim (`cerberus/places.py`, cached in `app.look_up_place`); `logic.place_name` makes the short name. Only the place name the member keeps is saved, never coordinates (sightings still store free text).
   - Many photos carry no details: screenshots, photos shared through messaging apps, and some phone browsers (iPhone Safari especially) remove the location when a photo is picked. Then nothing is filled in. Nominatim allows about one lookup a second: if the app grows a lot, move to a paid geocoder or our own.
+- [x] **Community stats** (1 Dec 2026, owner's ask): **Social > Stats** (a Feed/Stats switch, so the tab bar stays at five) shows sightings per week, the most spotted breeds in the last 30 days, top breeds by town and the rarest breeds spotted. A nightly GitHub Actions job (`scripts/nightly_stats.py`, `cerberus/stats.py`) counts shared sightings into `stats_*` tables; see [docs/stats-pipeline.md](docs/stats-pipeline.md). Counts only; towns need 3 different members; under-18s never in towns.
+  - Later ideas: a map of towns, breed trends over the year, your own stats next to the community's.
 
 ## Now
 

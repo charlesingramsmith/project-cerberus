@@ -1295,3 +1295,15 @@ def test_social_posts_can_be_liked_and_commented_on(at):
     click(at, "Post comment")
     assert any("Lovely beagle" in m.value for m in at.markdown)
     assert any(e.label == "Comments (1)" for e in at.expander)
+
+
+def test_social_stats_show_community_counts(at):
+    sign_up(at)
+    log_breed(at, "Beagle")
+    open_tab(at, "Social")
+    at.segmented_control(key="social_view").set_value("Stats").run()
+    assert not at.exception
+    assert {"Sightings", "Spotters"} <= {m.label for m in at.metric}
+    assert "Most spotted" in [h.value for h in at.subheader]
+    assert any("Beagle" in m.value and "stat-bar" in m.value for m in at.markdown)
+    assert not any("cerb-post" in m.value for m in at.markdown)  # the feed isn't drawn

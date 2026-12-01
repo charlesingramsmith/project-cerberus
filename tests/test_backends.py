@@ -743,3 +743,18 @@ def test_comments_can_be_reported_and_go_with_their_post_and_account(backend):
     backend.sign_in("a@example.com", "correct-horse")
     assert backend.social_feed()[0]["comments"] == []
     assert backend.social_feed()[0]["likers"] == []
+
+
+# --- Community stats (Social > Stats) -----------------------------------------------------
+
+def test_community_stats_count_only_shared_sightings(backend):
+    backend.sign_up("alice@example.com", "correct-horse", "alice")
+    backend.my_profile()
+    backend.add_sighting("Beagle", date(2026, 11, 30))
+    backend.sign_out()
+    backend.sign_up("bobby@example.com", "correct-horse", "bobby")
+    backend.save_profile({**backend.my_profile(), "share_sightings": False})
+    backend.add_sighting("Pug", date(2026, 11, 30))
+    found = backend.community_stats()
+    assert found["breed_days"] == [{"day": "2026-11-30", "breed": "Beagle", "sightings": 1}]
+    assert found["run"]["sightings"] == 1 and found["run"]["members"] == 1
