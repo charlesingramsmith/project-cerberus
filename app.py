@@ -108,6 +108,10 @@ button[data-variant="segmented_control"][aria-checked="true"] * {
 .cerb-logo .collar { stroke: var(--plum); }
 /* The header logo (st.logo): a little bigger than Streamlit's default */
 [data-testid="stHeaderLogo"] { height: 2.5rem; }
+/* Caveat's tall capitals and "?" poke above a tight line box, and Streamlit hides anything
+   outside a heading's box, so tops of letters were cropped: give headings room and stop the clip */
+[data-testid="stHeading"], [data-testid="stHeading"] * { overflow: visible; }
+[data-testid="stHeading"] :is(h1, h2, h3) { line-height: 1.4; padding-top: .1em; }
 [data-testid="stMainBlockContainer"] {
     max-width: 560px;
     padding: 1rem 1rem 6rem;

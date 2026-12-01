@@ -11,6 +11,9 @@ Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed b
 - The numbers are worked out every night from everyone who shares their sightings. They're counts only: nobody's name or exact spot is ever shown, a town only appears once 3 different members have spotted dogs there, and members under 18 are never counted in towns.
 - The privacy policy explains how the stats are made.
 
+## 0.41.2 - 2026-12-01 - Headings no longer cropped
+- The handwritten headings (like "Spotted a dog?") were sometimes cut off along the top. They now have room, so nothing is clipped.
+
 ## 0.41.1 - 2026-12-01 - Gentler place lookups
 - Place names suggested from your photo are now looked up at a polite pace, so the free map service Derlin uses (OpenStreetMap) never gets overloaded. You won't notice a difference.
 
