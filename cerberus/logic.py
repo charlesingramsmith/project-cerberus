@@ -4,11 +4,12 @@ A "lifer" is the first time a spotter logs a given breed.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -636,20 +637,36 @@ REPORT_REASONS = {
     "spam": "Spam",
     "other": "Something else",
 }
-REPORT_KINDS = ("sighting", "dog")  # a post in Social, or a dog's profile
+REPORT_KINDS = ("sighting", "dog", "comment")  # a post, a dog's profile, or a comment
 
 
 def check_report(kind: str, reason: str) -> None:
     """Raise ValueError unless kind and reason are ones a report can have."""
     if kind not in REPORT_KINDS:
-        raise ValueError("Only posts and dog profiles can be reported.")
-    if reason not in REPORT_REASONS:
+        raise ValueError("Only posts, comments and dog profiles can be reported.")
+    if reason not in REPORT_REASONS or (kind == "comment" and reason == "photo"):
         raise ValueError("Pick a reason for the report.")
 
 
 def without_reported(posts: list[dict], reported: set[int]) -> list[dict]:
     """The posts the member hasn't reported (a report hides a post from its reporter)."""
     return [p for p in posts if p["id"] not in reported]
+
+
+# --- Likes and comments on Social posts ------------------------------------------------------
+
+MAX_COMMENT_LENGTH = 300  # matches the check on post_comments.body in schema.sql
+
+
+def clean_comment(text: str | None) -> str:
+    """A comment tidied for saving: spaces trimmed, line breaks kept to single ones. Raises
+    ValueError with a friendly message if it's empty or too long."""
+    text = re.sub(r"[ \t]*\n\s*", "\n", (text or "").strip())
+    if not text:
+        raise ValueError("Write something first.")
+    if len(text) > MAX_COMMENT_LENGTH:
+        raise ValueError(f"Please keep comments under {MAX_COMMENT_LENGTH} characters.")
+    return text
 
 
 def without_blocked(posts: list[dict], blocked) -> list[dict]:
@@ -891,6 +908,27 @@ def tagged_breed(dogs: list[dict]) -> str | None:
     return None
 
 
+# --- Breed of the week ---------------------------------------------------------------------
+
+def _as_date(value) -> date:
+    return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
+
+
+def week_start(day: date) -> date:
+    """The Monday of the week `day` is in (weeks run Monday to Sunday)."""
+    return day - timedelta(days=day.weekday())
+
+
+def breed_of_the_week(day: date, listed: Iterable[str]) -> str:
+    """The featured breed for the week `day` is in: one verified breed, the same for
+    everyone and worked out from the date alone (no table), so it changes by itself every
+    Monday. Each week every breed gets a scrambled score and the lowest wins, so adding a
+    breed only changes a week's pick if the new one happens to score lowest."""
+    week = week_start(day).isoformat()
+    return min(sorted(listed),
+               key=lambda b: hashlib.sha256(f"{week}:{b}".encode()).hexdigest())
+
+
 # --- Badges: milestones earned from what you've spotted ----------------------------------
 # Three kinds ("tracks") of badge, each worked out from your sightings every time (there's
 # no badges table), so dates are right even for sightings logged out of order, and
@@ -900,12 +938,16 @@ def tagged_breed(dogs: list[dict]) -> str | None:
 #   purebred: fewer, rarer badges. Counts verified breeds only.
 #   cross:    a few fun ones for cross breeds (first cross, Poodle crosses, a cross
 #             spotted along with both of its parent breeds).
+#   botw:     weeks you spotted the breed of the week (see breed_of_the_week). Needs the
+#             verified list, so it only counts when `listed` is given.
 
-LIFER, PUREBRED, CROSS_TRACK = "lifer", "purebred", "cross"
+LIFER, PUREBRED, CROSS_TRACK, BOTW = "lifer", "purebred", "cross", "botw"
 BADGE_TRACKS = {  # track -> (heading, what's counted, short intro), in the order shown
     LIFER: ("Lifers", "lifers", "Every new breed or cross you spot moves you up."),
     PUREBRED: ("Purebreds", "breeds", "Fewer and rarer: only verified breeds count."),
     CROSS_TRACK: ("Crosses", "", "Just for fun, for spotting cross breeds."),
+    BOTW: ("Weekly", "weeks", "Spot the breed of the week, shown on Spotted!, in a week it's "
+                               "featured."),
 }
 
 
@@ -925,6 +967,9 @@ class Badge:
             return self.about
         if self.track == PUREBRED:
             return f"Spot {self.goal} different purebreds"
+        if self.track == BOTW:
+            return ("Spot the breed of the week" if self.goal == 1 else
+                    f"Spot the breed of the week in {self.goal} different weeks")
         return "Spot your first lifer" if self.goal == 1 else f"Spot {self.goal} lifers"
 
     @property
@@ -988,7 +1033,16 @@ CROSS_BADGES = (
           "Spot a cross and both of its parent breeds"),
 )
 
-ALL_BADGES = BADGES + PUREBRED_BADGES + CROSS_BADGES
+# Breed of the week: one for each different week you spotted that week's featured breed.
+BOTW_BADGES = (
+    Badge("botw-1", "sparkle", "Weekly spotter", 1, BOTW),
+    Badge("botw-4", "medal", "Monthly regular", 4, BOTW),
+    Badge("botw-13", "rosette", "Seasonal spotter", 13, BOTW),
+    Badge("botw-26", "trophy", "Half-year hound", 26, BOTW),
+    Badge("botw-52", "crown", "Year of the dog", 52, BOTW),
+)
+
+ALL_BADGES = BADGES + PUREBRED_BADGES + CROSS_BADGES + BOTW_BADGES
 BADGES_BY_KEY = {b.key: b for b in ALL_BADGES}
 
 
@@ -1013,6 +1067,7 @@ def _badge_events(sightings: Iterable[dict], listed: set[str] | None) -> dict[st
 
     Keys: "lifer", "purebred", and the CROSS_COUNTS. If `listed` is None, every breed that
     isn't a cross counts as verified (handy in tests)."""
+    sightings = list(sightings)
     firsts: dict[str, tuple] = {}  # breed -> (seen_on, id) of its first sighting
     for s in sightings:
         key = (str(s["seen_on"]), s["id"])
@@ -1028,7 +1083,18 @@ def _badge_events(sightings: Iterable[dict], listed: set[str] | None) -> dict[st
         parents = cross_parents(cross)
         if all(p in firsts for p in parents):
             families.append(max(key, *(firsts[p] for p in parents)))
+    weekly: dict[date, tuple] = {}  # week -> its first sighting of that week's breed
+    if listed:
+        picks: dict[date, str] = {}
+        for s in sightings:
+            week = week_start(_as_date(s["seen_on"]))
+            if week not in picks:
+                picks[week] = breed_of_the_week(week, listed)
+            key = (str(s["seen_on"]), s["id"])
+            if s["breed"] == picks[week] and (week not in weekly or key < weekly[week]):
+                weekly[week] = key
     return {
+        BOTW: sorted(weekly.values()),
         LIFER: sorted(k for b, k in firsts.items()
                       if verified(b) or (CROSSES_ARE_LIFERS and is_cross(b))),
         PUREBRED: sorted(k for b, k in firsts.items() if verified(b)),

@@ -592,13 +592,13 @@ def test_my_reports_reads_only_your_own_and_survives_a_missing_table():
     backend.sign_in("charlie@example.com", "correct-horse")
     backend.client.table = lambda name: FakeQuery(log, [
         {"sighting_id": 3, "dog_id": None}, {"sighting_id": None, "dog_id": 7}])
-    assert backend.my_reports() == {"sighting": {3}, "dog": {7}}
+    assert backend.my_reports() == {"sighting": {3}, "dog": {7}, "comment": set()}
     assert ("eq", ("user_id", "uuid-1"), {}) in log
 
     def missing(name):
         raise RuntimeError("relation public.reports does not exist")
     backend.client.table = missing
-    assert backend.my_reports() == {"sighting": set(), "dog": set()}
+    assert backend.my_reports() == {"sighting": set(), "dog": set(), "comment": set()}
 
 
 # --- Blocking -------------------------------------------------------------------------

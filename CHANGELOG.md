@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.41.0 - 2026-11-30 - Breed of the week, likes and comments
+- **Breed of the week**: every Monday Derlin picks a breed to look out for. It's shown at the top of **Spotted!** with its photo. Spot it during the week to earn a **Weekly badge**, with more for spotting it in 4, 13, 26 and 52 different weeks (see them under **Profile > Badges > Weekly**).
+- **Likes and comments** in Social: tap **Like** under a post, and open **Comments** to read or add one. You can comment while you're sharing your own sightings, and delete your own comments (or any on your post).
+- Comments can be reported or blocked like posts. Blocked members' likes and comments are hidden from you, and posts that aren't shared never show likes or comments.
+
 ## 0.40.0 - 2026-11-28 - Delete your account, and block members
 - **Delete your account** yourself in **Settings > Account**. Type DELETE to confirm, and your profile, sightings, photos and dogs are deleted straight away. No email needed.
 - **Block a member** from the **Report or block** menu on their posts or dog pages. Their posts and dogs disappear for you, and they aren't told. You can unblock them in **Settings > Privacy**.

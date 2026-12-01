@@ -415,6 +415,112 @@ create policy "Users can remove their own blocks"
     using ((select auth.uid()) = user_id);
 
 
+-- Likes and comments on Social posts. Both follow the post: you can only see or add them on
+-- a sighting you can read (your own, or one from a member who shares), so a member who
+-- stops sharing, or an under-18 who starts private, takes their post's likes and comments
+-- out of view with it. Comments are public writing, so only members who share their own
+-- sightings can write them, and a member who stops sharing hides their comments from
+-- others. The post's owner can remove any comment on their post. Likes are only ever shown
+-- as a count.
+create table if not exists public.post_likes (
+    user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+    sighting_id  bigint not null references public.sightings (id) on delete cascade,
+    created_at   timestamptz not null default now(),
+    primary key (user_id, sighting_id)
+);
+create index if not exists post_likes_sighting_idx on public.post_likes (sighting_id);
+
+alter table public.post_likes enable row level security;
+
+drop policy if exists "Members can read likes on posts they can see" on public.post_likes;
+create policy "Members can read likes on posts they can see"
+    on public.post_likes for select
+    to authenticated
+    using (exists (select 1 from public.sightings s where s.id = post_likes.sighting_id));
+
+drop policy if exists "Members can like posts they can see" on public.post_likes;
+create policy "Members can like posts they can see"
+    on public.post_likes for insert
+    to authenticated
+    with check ((select auth.uid()) = user_id
+                and exists (select 1 from public.sightings s where s.id = post_likes.sighting_id));
+
+drop policy if exists "Members can remove their own likes" on public.post_likes;
+create policy "Members can remove their own likes"
+    on public.post_likes for delete
+    to authenticated
+    using ((select auth.uid()) = user_id);
+
+
+create table if not exists public.post_comments (
+    id           bigint generated always as identity primary key,
+    sighting_id  bigint not null references public.sightings (id) on delete cascade,
+    user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+    body         text not null check (char_length(body) between 1 and 300),
+    created_at   timestamptz not null default now()
+);
+create index if not exists post_comments_sighting_idx
+    on public.post_comments (sighting_id, created_at);
+
+alter table public.post_comments enable row level security;
+
+drop policy if exists "Members can read comments on posts they can see" on public.post_comments;
+create policy "Members can read comments on posts they can see"
+    on public.post_comments for select
+    to authenticated
+    using (
+        exists (select 1 from public.sightings s where s.id = post_comments.sighting_id)
+        and ((select auth.uid()) = user_id
+             or exists (select 1 from public.profiles p
+                        where p.user_id = post_comments.user_id and p.share_sightings))
+    );
+
+drop policy if exists "Sharing members can comment on posts they can see" on public.post_comments;
+create policy "Sharing members can comment on posts they can see"
+    on public.post_comments for insert
+    to authenticated
+    with check (
+        (select auth.uid()) = user_id
+        and exists (select 1 from public.sightings s where s.id = post_comments.sighting_id)
+        and exists (select 1 from public.profiles p
+                    where p.user_id = (select auth.uid()) and p.share_sightings)
+    );
+
+drop policy if exists "Authors and post owners can remove comments" on public.post_comments;
+create policy "Authors and post owners can remove comments"
+    on public.post_comments for delete
+    to authenticated
+    using (
+        (select auth.uid()) = user_id
+        or exists (select 1 from public.sightings s
+                   where s.id = post_comments.sighting_id and s.user_id = (select auth.uid()))
+    );
+
+-- A comment can be reported like a post or a dog: each report names exactly one of the three.
+alter table public.reports
+    add column if not exists comment_id bigint references public.post_comments (id) on delete cascade;
+do $$
+declare old_check record;
+begin
+    -- Replace the old "one of sighting or dog" check (whatever it was named).
+    for old_check in
+        select conname from pg_constraint
+        where conrelid = 'public.reports'::regclass and contype = 'c'
+          and pg_get_constraintdef(oid) like '%num_nonnulls%'
+          and conname <> 'reports_one_target'
+    loop
+        execute format('alter table public.reports drop constraint %I', old_check.conname);
+    end loop;
+    if not exists (select 1 from pg_constraint
+                   where conrelid = 'public.reports'::regclass and conname = 'reports_one_target') then
+        alter table public.reports add constraint reports_one_target
+            check (num_nonnulls(sighting_id, dog_id, comment_id) = 1);
+    end if;
+end $$;
+create unique index if not exists reports_comment_unique
+    on public.reports (user_id, comment_id) where comment_id is not null;
+
+
 -- Delete my account (Settings > Account). The app only has the public key, which can't
 -- remove sign-in accounts, so this function runs as its owner ("security definer") and
 -- deletes exactly one account: the caller's own. Everything that belongs to it goes with

@@ -1,6 +1,6 @@
 # Terms of use
 
-**Last updated: 27 November 2026**
+**Last updated: 30 November 2026**
 
 These terms are the agreement between you and Charlie, who runs Derlin. By creating an account or using the app, you agree to them. Please also read the **Privacy policy**, which explains what happens to your information.
 
@@ -32,7 +32,7 @@ When you use Derlin, please don't:
 
 **Out spotting:** stay safe and respectful. Don't trespass, don't approach or touch a dog without its owner's OK, and don't photograph people who don't want to be photographed.
 
-If you see a post or a dog profile that breaks these rules, tap **Report or block** on it and pick a reason (it's hidden for you straight away, and we review every report). If a member is bothering you, **block** them from the same menu: their posts and dogs are hidden from you, and they aren't told. For anything else, email **hello@derlin.app**. We may remove content, or suspend or close an account, that breaks these terms.
+If you see a post, a comment or a dog profile that breaks these rules, tap **Report or block** on it and pick a reason (it's hidden for you straight away, and we review every report). If a member is bothering you, **block** them from the same menu: their posts, comments and dogs are hidden from you, and they aren't told. For anything else, email **hello@derlin.app**. We may remove content, or suspend or close an account, that breaks these terms.
 
 ## Photo ID and breed information
 

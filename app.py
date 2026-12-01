@@ -355,6 +355,15 @@ button { min-height: 2.75rem; }
 }
 [class*="st-key-report_"] button p { font-size: .8rem; }
 [class*="st-key-report_"] button [data-testid="stIconMaterial"] { display: none; }
+/* Likes and comments under a post, lined up with its text */
+[class*="st-key-feedpost_"] [class*="st-key-postreact_"] { padding: .25rem 0 0 3.25rem; }
+[class*="st-key-feedpost_"] [data-testid="stExpander"] { margin: .25rem 0 0 3.25rem; width: calc(100% - 3.25rem); }
+[class*="st-key-like_"] button { min-height: 0; padding: .1rem .5rem; }
+[class*="st-key-like_"] button p { font-size: .85rem; }
+.botw-card { border: 1px dashed var(--plum); border-radius: .75rem; padding: .35rem .6rem;
+    margin-bottom: .5rem; }
+.botw-card .label { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--plum); }
 /* A dog's page (dog_page): a big picture, then a gallery of its photos. Tapping a photo
    opens it full width (an HTML details, so no rerun). */
 .dog-avatar.pic, .dog-avatar.sketched {
@@ -431,6 +440,7 @@ def sketch_css() -> str:
         f'{{ --tab-icon: url("{sketches.data_uri(icon)}"); }}'
         for n, icon in enumerate(NAV_ICONS, start=1))
     camera, swap = sketches.data_uri("camera"), sketches.data_uri("swap")
+    heart = sketches.data_uri("heart")
     return f"""<style>
 {tabs}
 [class*="st-key-photo_pick_"] [data-testid="stFileUploaderDropzone"] button::before {{
@@ -441,6 +451,12 @@ def sketch_css() -> str:
 }}
 [class*="st-key-photo_pick_"] button[aria-label="Add files"]::before {{
     -webkit-mask-image: url("{swap}"); mask-image: url("{swap}");
+}}
+[class*="st-key-like_"] button p::before {{
+    content: ""; display: inline-block; width: 1.1rem; height: 1.1rem;
+    margin-right: .3rem; vertical-align: -.2rem; background-color: currentColor;
+    -webkit-mask: url("{heart}") center / contain no-repeat;
+    mask: url("{heart}") center / contain no-repeat;
 }}
 </style>"""
 
@@ -1334,6 +1350,30 @@ def chosen_breed_html(breed: str, photo: bytes | None) -> str:
             f'<span class="sub">{sub}</span></span></div>')
 
 
+def botw_html() -> str:
+    """Spotted!'s "Breed of the week" card: this week's featured breed with its photo, and
+    whether you've spotted it yet this week (see logic.breed_of_the_week)."""
+    today = dt.date.today()
+    week = logic.week_start(today)
+    pick = logic.breed_of_the_week(today, listed)
+    mine = sightings[(sightings["breed"] == pick)
+                     & (sightings["seen_on"].astype(str) >= week.isoformat())
+                     & (sightings["seen_on"].astype(str) <= (week + dt.timedelta(days=6)).isoformat())]
+    info = breed_profiles.get(pick)
+    thumb = (f'<span class="thumb">{breed_photo_html(info, pick)}</span>'
+             if info and info.image_url
+             else f'<span class="thumb icon">{sketches.svg("dog")}</span>')
+    left = 6 - today.weekday()
+    sub = (f'{sketches.svg("check")} You\'ve spotted it this week' if len(mine)
+           else "Spot one by Sunday to earn a Weekly badge" if left > 1 else
+           "Spot one today to earn a Weekly badge" if left == 0 else
+           "Spot one by tomorrow to earn a Weekly badge")
+    return (f'<div class="botw-card"><div class="label">Breed of the week</div>'
+            f'<div class="cerb-row guess">{thumb}<span class="main">'
+            f'<span class="name">{html.escape(pick)}</span><br>'
+            f'<span class="sub">{sub}</span></span></div></div>')
+
+
 with tab_spotted:
     st.header("Spotted a dog?")
     seen_breeds = set(life.loc[seen, "breed"])
@@ -1372,6 +1412,7 @@ with tab_spotted:
     # Step 1: the dog ID. A photo (optional) and Photo ID's suggestions, then the breed
     # (or the two breeds of a cross).
     with st.container(key="spot_step_1"):
+        st.markdown(botw_html(), unsafe_allow_html=True)
         photo = photo_picker(
             "sighting_photo", "Shown with your sighting in Social if you share your "
             "sightings (Settings > Privacy). Saved smaller, without the location your phone "
@@ -1794,16 +1835,18 @@ def unblock(member_id: str):
 def report_menu(kind: str, item_id: int, member_id: str, member_name: str):
     """A small "Report or block" link. It opens a list of reasons (one tap sends the
     report), then a button to block the member who posted it or owns the dog.
-    kind is "sighting" (a post) or "dog" (a dog's profile and its photo)."""
-    what = "post" if kind == "sighting" else "dog's profile"
+    kind is "sighting" (a post), "comment" or "dog" (a dog's profile and its photo)."""
+    what = {"sighting": "post", "comment": "comment"}.get(kind, "dog's profile")
     with st.popover("Report or block", type="tertiary", key=f"report_{kind}_{item_id}"):
         st.caption(f"Why are you reporting this {what}? It'll be hidden for you, "
                    "and we'll review it.")
         for reason, label in logic.REPORT_REASONS.items():
+            if kind == "comment" and reason == "photo":
+                continue  # comments have no photo
             st.button(label, key=f"reportwhy_{kind}_{item_id}_{reason}", width="stretch",
                       on_click=send_report, args=(kind, item_id, reason))
         name = member_name or "this member"
-        st.caption(f"Or block {name}: you won't see their posts or dogs any more. "
+        st.caption(f"Or block {name}: you won't see their posts, comments or dogs any more. "
                    "They aren't told.")
         st.button(f"Block {name}", key=f"blockwho_{kind}_{item_id}", width="stretch",
                   on_click=block, args=(member_id, member_name))
@@ -2009,6 +2052,65 @@ def feed_post(post: dict, links: dict[str, str], tags: bool = True) -> str:
     )
 
 
+def toggle_like(post_id: int, liked: bool):
+    """The Like button was tapped: like the post, or take the like back."""
+    try:
+        backend.set_like(post_id, liked)
+    except Exception:
+        st.toast("Liking isn't available right now. Please try again later.")
+
+
+def delete_comment(comment_id: int):
+    try:
+        backend.delete_comment(comment_id)
+    except Exception:
+        st.toast("That didn't work. Please try again later.")
+
+
+def reactions(post: dict):
+    """Under a Social post: a Like button with its count (blocked members' likes aren't
+    counted), and a Comments section with the comments you can see (not ones you've
+    reported, nor blocked members'), a Report or block menu on other members' comments
+    and a box to add one while you share your own sightings."""
+    likers = [u for u in post.get("likers", []) if u not in blocked]
+    liked = user.id in likers
+    comments = logic.without_blocked(
+        logic.without_reported(post.get("comments", []), reported["comment"]), blocked)
+    with st.container(horizontal=True, vertical_alignment="center", key=f"postreact_{post['id']}"):
+        st.button(f"{'Liked' if liked else 'Like'} · {len(likers)}" if likers
+                  else "Like", key=f"like_{post['id']}", type="tertiary",
+                  on_click=toggle_like, args=(post["id"], not liked))
+    with st.expander(f"Comments ({len(comments)})" if comments else "Add a comment"):
+        for c in comments:
+            with st.container(key=f"comment_{c['id']}", gap=None):
+                st.markdown(f"**{md_text(c['username'])}** {md_text(c['body'])}")
+                with st.container(horizontal=True, vertical_alignment="center",
+                                  key=f"commentfoot_{c['id']}"):
+                    if c["user_id"] == user.id or post["user_id"] == user.id:
+                        st.button("Delete", key=f"delcomment_{c['id']}", type="tertiary",
+                                  on_click=delete_comment, args=(c["id"],))
+                    if c["user_id"] != user.id:
+                        report_menu("comment", c["id"], c["user_id"], c["username"])
+        if not profile["share_sightings"]:
+            st.caption("Turn on sharing in Settings > Privacy to write comments.")
+        else:
+            with st.form(f"commentform_{post['id']}", clear_on_submit=True, border=False):
+                text = st.text_input("Comment", key=f"commenttext_{post['id']}",
+                                     max_chars=logic.MAX_COMMENT_LENGTH,
+                                     placeholder="Write a comment", label_visibility="collapsed")
+                if st.form_submit_button("Post comment", width="stretch"):
+                    try:
+                        backend.add_comment(post["id"], text)
+                    except AuthError as err:
+                        end_session(str(err))
+                    except ValueError as err:
+                        st.warning(str(err))
+                    except Exception:
+                        st.warning("Comments aren't available right now. Please try again later.")
+                    else:
+                        st.rerun()
+
+
 def find_dog():
     """"Find a dog" in Social: open the picked dog's page, and empty the box again."""
     if st.session_state.get("social_dog") is not None:
@@ -2057,6 +2159,7 @@ with tab_social:
                             st.space("stretch")
                             report_menu("sighting", post["id"], post["user_id"],
                                         post["username"])
+                    reactions(post)
 
 # --- Settings ------------------------------------------------------------------------------
 def release_card(release: logic.Release, border: bool = True):
