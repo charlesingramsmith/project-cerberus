@@ -65,7 +65,9 @@ def area_of(location: str | None) -> str | None:
     """The area part of a sighting's "Where": its last comma-separated part ("Hyde Park,
     London" gives "London"), tidied up. None if there's nothing usable, or if it holds a
     number (a house number or postcode is too exact to show anyone)."""
-    area = " ".join((location or "").split(",")[-1].split())
+    if not isinstance(location, str):  # no "Where" (pandas turns a missing one into NaN)
+        return None
+    area = " ".join(location.split(",")[-1].split())
     if not area or len(area) > MAX_AREA_LENGTH or re.search(r"\d", area):
         return None
     return area

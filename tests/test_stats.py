@@ -65,6 +65,13 @@ def test_an_area_needs_three_different_members():
     ]  # "leeds" counts as Leeds, shown the way most people wrote it
 
 
+def test_sightings_without_a_where_still_count():
+    rows = [sighting(u, location="Leeds") for u in ("u1", "u2", "u3")] + [sighting("u4")]
+    tables = build(rows)
+    assert tables.sightings == 4
+    assert tables.area_breeds == [{"area": "Leeds", "breed": "Beagle", "sightings": 3}]
+
+
 def test_under_18s_are_never_counted_in_areas():
     rows = [sighting(u, location="Leeds") for u in ("u1", "u2", "u3")]
     tables = build(rows, under_18={"u3"})
