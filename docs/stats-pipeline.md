@@ -57,7 +57,7 @@ The job needs two **repository secrets** in GitHub. Secrets are encrypted: GitHu
 them in logs and nobody can read them back, not even you.
 
 1. **Make a secret key for the job** in Supabase: Dashboard > **Project Settings** >
-   **API Keys** > **Secret keys** > **New secret key**, name it `nightly-stats`, and copy it
+   **API Keys** > **Secret keys** > **New secret key**, name it something like `nightlystats` (no dashes allowed), and copy it
    (it starts `sb_secret_`). A separate key means you can revoke it without touching
    anything else. **Never put it in the app or in a chat.**
 2. In GitHub, open the repo > **Settings** > **Secrets and variables** > **Actions** >
