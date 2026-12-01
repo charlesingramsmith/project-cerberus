@@ -6,8 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
-## 0.41.1 - 2026-12-01 - Headings no longer cropped
+## 0.41.2 - 2026-12-01 - Headings no longer cropped
 - The handwritten headings (like "Spotted a dog?") were sometimes cut off along the top. They now have room, so nothing is clipped.
+
+## 0.41.1 - 2026-12-01 - Gentler place lookups
+- Place names suggested from your photo are now looked up at a polite pace, so the free map service Derlin uses (OpenStreetMap) never gets overloaded. You won't notice a difference.
 
 ## 0.41.0 - 2026-11-30 - Breed of the week, likes and comments
 - **Breed of the week**: every Monday Derlin picks a breed to look out for. It's shown at the top of **Spotted!** with its photo. Spot it during the week to earn a **Weekly badge**, with more for spotting it in 4, 13, 26 and 52 different weeks (see them under **Profile > Badges > Weekly**).
