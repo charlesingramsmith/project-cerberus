@@ -50,6 +50,7 @@ from cerberus.oauth import PENDING, with_query, with_trailing_slash  # noqa: E40
 from cerberus.photo_id import PhotoID  # noqa: E402
 from cerberus import places  # noqa: E402
 from cerberus import sketches  # noqa: E402
+from cerberus import stats  # noqa: E402
 from cerberus.remember import MAX_AGE_DAYS, SAVED_SIGN_IN_JS  # noqa: E402
 
 st.set_page_config(
@@ -196,10 +197,24 @@ button { min-height: 2.75rem; }
 .cerb-badge.purebred { box-shadow: inset 0 0 0 2px var(--plum); }  /* rarer: a plum ring */
 .cerb-badge.cross .icon { color: var(--pistachio-text); }
 .cerb-badge.cross:not(.locked) { background: var(--pistachio-soft); }
-/* Life list stat cards (Lifers, Breeds, Spotted): equal widths, whatever the numbers */
-.st-key-life_stats > div { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
-.st-key-life_stats { align-items: stretch !important; }
-.st-key-life_stats [data-testid="stMetric"] { height: 100%; }
+/* Stat cards (Life list, Social > Stats): equal widths, whatever the numbers */
+.st-key-life_stats > div, .st-key-community_stats > div {
+    flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;
+}
+.st-key-life_stats, .st-key-community_stats { align-items: stretch !important; }
+.st-key-life_stats [data-testid="stMetric"],
+.st-key-community_stats [data-testid="stMetric"] { height: 100%; }
+
+/* Social > Stats: a ranking row's bar, as long as its count compared with the top one */
+.cerb-row .stat-bar {
+    height: .5rem; margin-top: .3rem; border-radius: .25rem; background: var(--pistachio-soft);
+}
+.cerb-row .stat-bar span {
+    display: block; height: 100%; min-width: .5rem; border-radius: .25rem;
+    background: var(--pistachio-text);
+}
+.cerb-row .count { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cerb-row.rare .count { color: var(--plum); }
 
 /* Tapping a badge opens what it's for */
 .cerb-badge summary { list-style: none; cursor: pointer; }
@@ -2122,48 +2137,169 @@ def find_dog():
     st.session_state.social_dog = None
 
 
+def feed_view():
+    """The Social feed: the latest shared sightings, with tags, likes and comments."""
+    try:
+        feed = backend.social_feed() if profiles_ready else None
+    except AuthError as err:
+        end_session(str(err))
+    except Exception:
+        feed = None
+    if feed is None:
+        st.info("Social isn't available right now. Please try again later.")
+    else:
+        everyone = feed
+        feed = logic.without_blocked(logic.without_reported(feed, reported["sighting"]),
+                                     blocked)
+        if all_dogs:  # look up any member's dog: picking one opens its page
+            st.selectbox("Find a dog", list(dogs_by_id), index=None, key="social_dog",
+                         placeholder="Find a dog by @username",
+                         format_func=lambda i: logic.dog_label(dogs_by_id[i]),
+                         on_change=find_dog)
+        links = photo_links(p.get("photo_path") for p in feed)
+        if not everyone:
+            st.info("No sightings yet. Log a dog and you'll be the first!")
+        elif not feed:
+            st.caption("Nothing new to show: you've reported or blocked the latest "
+                       "posts.")
+        for post in feed:
+            # Each post on its own, so its tagged dogs can be buttons that open their page.
+            with st.container(key=f"feedpost_{post['id']}", gap=None):
+                st.markdown(feed_post(post, links, tags=False), unsafe_allow_html=True)
+                # Under the post: its tagged dogs, and Report on the right (not on
+                # your own posts).
+                with st.container(horizontal=True, vertical_alignment="center",
+                                  key=f"postfoot_{post['id']}"):
+                    dog_tag_buttons(post.get("dog_ids"), f"feed_{post['id']}")
+                    if post["user_id"] != user.id:
+                        st.space("stretch")
+                        report_menu("sighting", post["id"], post["user_id"],
+                                    post["username"])
+                reactions(post)
+
+
+STATS_CACHE_SECONDS = 30 * 60  # the numbers only change once a night
+TIMES = {1: "once", 2: "twice"}
+
+
+def load_community_stats() -> dict | None:
+    """The nightly stats, kept for half an hour so switching tabs doesn't refetch them."""
+    cached = st.session_state.get("community_stats")
+    if cached and time.time() - cached[0] < STATS_CACHE_SECONDS:
+        return cached[1]
+    try:
+        found = backend.community_stats()
+    except AuthError as err:
+        end_session(str(err))
+    except Exception:
+        found = None
+    st.session_state.community_stats = (time.time(), found)
+    return found
+
+
+def stat_rows(ranking: list[tuple[str, int]], rare: bool = False) -> str:
+    """A ranking as list rows: each breed's photo (a sketched dog for crosses), its name
+    and its count, with a bar as long as its count compared with the top one (or, for the
+    rarest breeds, how many times it's been seen)."""
+    top = max((n for _, n in ranking), default=1)
+    rows = []
+    for breed, n in ranking:
+        profile = breed_profiles.get(breed)
+        thumb = (breed_thumb(profile) if profile else
+                 f'<span class="thumb icon">{sketches.svg("dog")}</span>')
+        if rare:
+            detail = f'<div class="sub">Spotted {TIMES.get(n, f"{n} times")}</div>'
+        else:
+            detail = (f'<div class="stat-bar" role="presentation">'
+                      f'<span style="width: {100 * n / top:.0f}%"></span></div>')
+        chip = CROSS_CHIP if logic.is_cross(breed) else ""
+        rows.append(f'<div class="cerb-row{" rare" if rare else ""}">{thumb}<div class="main">'
+                    f'<div class="name">{html.escape(breed)}{chip}</div>{detail}</div>'
+                    f'<span class="count">{n}</span></div>')
+    return "".join(rows)
+
+
+def weekly_chart(weeks: pd.DataFrame):
+    """Sightings per week as rounded bars in the brand's deeper green (Vega charts can't
+    read our CSS colours, so the theme's value is passed in), with a tooltip on each."""
+    import altair as alt  # comes with Streamlit; only this chart needs it
+
+    green = "#B9D697" if st.session_state.get("theme") == "Dark" else "#56763A"
+    return (alt.Chart(weeks).mark_bar(color=green, cornerRadiusTopLeft=4,
+                                      cornerRadiusTopRight=4)
+            .encode(x=alt.X("yearmonthdate(week):O", title=None,
+                            axis=alt.Axis(format="%-d %b", labelAngle=0, labelOverlap="greedy")),
+                    y=alt.Y("sightings:Q", title=None, axis=alt.Axis(tickMinStep=1)),
+                    tooltip=[alt.Tooltip("yearmonthdate(week):T", title="Week of",
+                                         format="%-d %b %Y"),
+                             alt.Tooltip("sightings:Q", title="Sightings")])
+            .properties(height=180))
+
+
+def stats_view():
+    """Social > Stats: community numbers from the nightly job (counts only, from members
+    who share; cerberus/stats.py has the privacy rules)."""
+    found = load_community_stats()
+    if found is None:
+        st.info("Stats aren't available right now. Please try again later.")
+        return
+    days, area_rows, run = found["breed_days"], found["area_breeds"], found["run"]
+    if not days:
+        st.info("No stats yet. They're worked out every night from shared sightings.")
+        return
+    updated = logic.posted_on(run.get("ran_at") if run else None, st.context.timezone)
+    st.caption("Counts from everyone who shares their sightings. Nobody's name or exact "
+               "spot is ever shown." + (f" Updated {updated:%-d %b}." if updated else ""))
+    with st.container(horizontal=True, wrap=False, gap="small", key="community_stats"):
+        # No "?" help on these: the labels are long enough to fill a phone-width card.
+        st.metric("Sightings", f"{stats.total_sightings(days):,}", border=True)
+        st.metric("Breeds", stats.breeds_spotted(days), border=True)
+        st.metric("Spotters", run["members"] if run else "-", border=True)
+
+    st.subheader("Sightings over time")
+    st.altair_chart(weekly_chart(stats.weekly_sightings(days, dt.date.today())),
+                    width="stretch")
+    st.caption(f"Sightings per week, last {stats.WEEKS_SHOWN} weeks, by the day each dog "
+               "was seen. Breeds counts different breeds and crosses; Spotters, the members "
+               "whose sightings are counted.")
+
+    st.subheader("Most spotted")
+    since = dt.date.today() - dt.timedelta(days=stats.RECENT_DAYS - 1)
+    recent = stats.top_breeds(days, since)
+    st.caption(f"The last {stats.RECENT_DAYS} days.")
+    if recent:
+        st.markdown(stat_rows(recent), unsafe_allow_html=True)
+    else:
+        st.caption("No sightings in the last month yet.")
+
+    st.subheader("Top breeds by area")
+    listed_areas = stats.areas(area_rows)
+    if listed_areas:
+        area = st.selectbox("Area", listed_areas, key="stats_area")
+        st.markdown(stat_rows(stats.area_top_breeds(area_rows, area)), unsafe_allow_html=True)
+    st.caption(f"Areas come from the town in each sighting's Where. An area shows up once "
+               f"{stats.MIN_AREA_SPOTTERS} different members have spotted dogs there.")
+
+    rarest = stats.rarest_breeds(days)
+    if rarest:
+        st.subheader("Rarest breeds spotted")
+        st.caption("Verified breeds members have seen the fewest times.")
+        st.markdown(stat_rows(rarest, rare=True), unsafe_allow_html=True)
+
+
 with tab_social:
     st.header("Social")
-    st.caption("The latest sightings from everyone who shares them, and the badges they "
-               "earn. You can stop sharing yours in Settings > Privacy.")
-    if tab_social.open:  # only fetch the feed when someone is looking at it
-        try:
-            feed = backend.social_feed() if profiles_ready else None
-        except AuthError as err:
-            end_session(str(err))
-        except Exception:
-            feed = None
-        if feed is None:
-            st.info("Social isn't available right now. Please try again later.")
-        else:
-            everyone = feed
-            feed = logic.without_blocked(logic.without_reported(feed, reported["sighting"]),
-                                         blocked)
-            if all_dogs:  # look up any member's dog: picking one opens its page
-                st.selectbox("Find a dog", list(dogs_by_id), index=None, key="social_dog",
-                             placeholder="Find a dog by @username",
-                             format_func=lambda i: logic.dog_label(dogs_by_id[i]),
-                             on_change=find_dog)
-            links = photo_links(p.get("photo_path") for p in feed)
-            if not everyone:
-                st.info("No sightings yet. Log a dog and you'll be the first!")
-            elif not feed:
-                st.caption("Nothing new to show: you've reported or blocked the latest "
-                           "posts.")
-            for post in feed:
-                # Each post on its own, so its tagged dogs can be buttons that open their page.
-                with st.container(key=f"feedpost_{post['id']}", gap=None):
-                    st.markdown(feed_post(post, links, tags=False), unsafe_allow_html=True)
-                    # Under the post: its tagged dogs, and Report on the right (not on
-                    # your own posts).
-                    with st.container(horizontal=True, vertical_alignment="center",
-                                      key=f"postfoot_{post['id']}"):
-                        dog_tag_buttons(post.get("dog_ids"), f"feed_{post['id']}")
-                        if post["user_id"] != user.id:
-                            st.space("stretch")
-                            report_menu("sighting", post["id"], post["user_id"],
-                                        post["username"])
-                    reactions(post)
+    view = st.segmented_control("Show", ["Feed", "Stats"], default="Feed", required=True,
+                                key="social_view", label_visibility="collapsed",
+                                width="stretch")
+    if view == "Stats":
+        if tab_social.open:  # only fetch the stats when someone is looking at them
+            stats_view()
+    else:
+        st.caption("The latest sightings from everyone who shares them, and the badges they "
+                   "earn. You can stop sharing yours in Settings > Privacy.")
+        if tab_social.open:  # only fetch the feed when someone is looking at it
+            feed_view()
 
 # --- Settings ------------------------------------------------------------------------------
 def release_card(release: logic.Release, border: bool = True):

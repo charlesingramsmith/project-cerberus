@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Protocol
 
-from cerberus import logic
+from cerberus import logic, stats
 from cerberus.logic import (DOG_USERNAME_TAKEN, MAX_USERNAME_LENGTH, USERNAME_TAKEN,
                             clean_suggestion)
 from cerberus.oauth import with_query
@@ -227,6 +227,12 @@ class Backend(Protocol):
         """Every sighting the dog is tagged in that Social would show you (yours while
         you share, and other members' shared ones), newest post first, shaped like
         social_feed posts (without badges)."""
+
+    def community_stats(self) -> dict | None:
+        """The community stats the nightly job built (Social > Stats): {"breed_days":
+        [{day, breed, sightings}], "area_breeds": [{area, breed, sightings}], "run":
+        {ran_at, sightings, members, areas} or None before the first run}. None if the
+        stats tables aren't set up. Counts only: see cerberus/stats.py."""
 
 
 def _listed_breeds() -> set[str]:
@@ -839,6 +845,39 @@ class SupabaseBackend:
         # Same rule as Social: members who've switched sharing off are left out.
         return logic.social_feed(rows, {p["user_id"]: p for p in profiles})
 
+    def community_stats(self):
+        self._require_user()
+
+        def table(name, columns, order):
+            return _all_rows(lambda start, end: (
+                self.client.table(name).select(columns).order(order).range(start, end)
+                .execute().data))
+
+        try:
+            runs = (self.client.table("stats_runs").select("ran_at, sightings, members, areas")
+                    .order("ran_at", desc=True).limit(1).execute().data)
+            return {"breed_days": table("stats_breed_days", "day, breed, sightings", "day"),
+                    "area_breeds": table("stats_area_breeds", "area, breed, sightings",
+                                         "area"),
+                    "run": runs[0] if runs else None}
+        except Exception:  # stats not set up yet
+            return None
+
+
+# Supabase sends at most 1,000 rows per request, so the stats are read a page at a time.
+STATS_PAGE = 1000
+
+
+def _all_rows(query_for_range) -> list[dict]:
+    """Every row of a query, a page at a time. `query_for_range(start, end)` runs one page."""
+    rows, start = [], 0
+    while True:
+        page = query_for_range(start, start + STATS_PAGE - 1)
+        rows += page
+        if len(page) < STATS_PAGE:
+            return rows
+        start += STATS_PAGE
+
 
 # --- In-memory (tests and demo mode) ---------------------------------------------
 
@@ -1292,3 +1331,15 @@ class MemoryBackend:
         visible = [s for s in self._sightings if s["id"] in tagged and self._can_see(user, s)]
         newest = sorted(visible, key=lambda s: (s.get("created_at", ""), s["id"]), reverse=True)
         return logic.social_feed(_with_tags(newest, self._tags_by_sighting()), self._profiles)
+
+    def community_stats(self):
+        # Demo mode has no nightly job, so it works the stats out on the spot, with the
+        # same code and privacy rules the job uses.
+        self._require_user()
+        sharing = {uid for uid, p in self._profiles.items() if p.get("share_sightings")}
+        under_18 = {uid for uid, year in self._birth_years.items() if logic.is_under_18(year)}
+        tables = stats.build_stats(self._sightings, sharing, under_18, _listed_breeds())
+        return {"breed_days": tables.breed_days, "area_breeds": tables.area_breeds,
+                "run": {"ran_at": datetime.now(timezone.utc).isoformat(),
+                        "sightings": tables.sightings, "members": tables.members,
+                        "areas": len({r["area"] for r in tables.area_breeds})}}

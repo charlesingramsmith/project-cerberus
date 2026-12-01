@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated: 30 November 2026**
+**Last updated: 1 December 2026**
 
 Derlin is a dog-spotting app: you log the dogs you see and build a life list of breeds. The app lives at app.derlin.app. Its old address, project-cerberus.streamlit.app, keeps working for a few weeks while everyone moves over.
 
@@ -44,6 +44,8 @@ Your username, your profile picture (a breed photo you pick), your favourite bre
 For each dog you log: the breed, the date, where you saw it (exactly as you typed it, or a place name the app suggested and you kept), the dog's name if you add one, your notes, any dogs you tag, any photo you add, and when you posted it.
 
 From your sightings the app works out your life list, lifers and badges; these aren't stored separately.
+
+**Community stats** (**Social > Stats**): once a night, the sightings of members who share them are added up into counts, such as how many dogs of each breed were seen each day and the most spotted breeds in each town. The stats hold counts only, never who logged a sighting, their name, notes or photos. Places are cut down to the town (the last part of "where"), anything with a number in it (like a house number or postcode) is left out, and a town only appears once at least 3 different members have spotted dogs there. Members under 18 are never counted in towns. Breeds nobody has checked yet are counted only as "Other breeds". Sightings that aren't shared, or that you delete, drop out of the stats the next night.
 
 **Who can see them:** while **Share my sightings** is on (it is on by default for members aged 18 and over, off by default for members under 18, and new members are told which when they join), every signed-in member can see your sightings in the Social feed, including the "where" text, the photo, the dog's name, your notes and the badges you earned. Switch it off in **Settings > Privacy** and your sightings and their photos are hidden from other members again. Only you can see them while it's off. Please don't type anything in "where" that you wouldn't want other members to read, such as a home address.
 
@@ -109,6 +111,7 @@ Derlin uses a few services to run. They handle your information only to provide 
 - **Supabase**: our database, sign-in and photo storage. Holds your account, profile, sightings, dogs and photos, on servers in the EU (Paris, France).
 - **Render** (Render Services, Inc.): runs the app at app.derlin.app. Everything passes through it while you use the app, including photos as you add them. The app's server is in the EU (Frankfurt, Germany); the company is based in the United States.
 - **Streamlit Community Cloud** (run by Snowflake Inc.): runs the app at its old address, project-cerberus.streamlit.app, until that closes. Same as Render if you use that address. Based in the United States.
+- **GitHub** (GitHub, Inc., owned by Microsoft): runs the nightly job that works out the community stats. While it runs, it reads shared sightings' breed, date and "where" text, and members' birth years (to leave out under-18s), and keeps none of them afterwards. Based in the United States.
 - **Google**: "Continue with Google" sign-in (your sign-in details, if you use it) and the app's fonts (your browser's IP address when it loads them).
 - **OpenStreetMap Foundation** (Nominatim): turns a photo's rounded location into a place name. Gets the rounded coordinates only, sent from the app's server. Based in the United Kingdom.
 - **Wikimedia Commons**: the breed photos shown in the app (your browser's IP address when it loads one).

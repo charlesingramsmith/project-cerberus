@@ -690,3 +690,28 @@ def test_apple_sign_in_asks_supabase_for_apple():
     assert verifier == "verifier-123"
     with pytest.raises(AuthError, match="Apple sign-in didn't work"):
         backend.finish_oauth_sign_in("stale-code", "verifier-123", "apple")
+
+
+# --- Community stats ------------------------------------------------------------------------
+
+def test_community_stats_read_the_nightly_tables():
+    backend, log = make_backend()
+    backend.sign_in("charlie@example.com", "correct-horse")
+    tables(backend, log, {"stats_breed_days": [{"day": "2026-11-30", "breed": "Pug",
+                                                "sightings": 2}],
+                          "stats_runs": [{"ran_at": "2026-12-01T02:20:00+00:00",
+                                          "sightings": 2, "members": 1, "areas": 0}]})
+    found = backend.community_stats()
+    assert found["breed_days"] == [{"day": "2026-11-30", "breed": "Pug", "sightings": 2}]
+    assert found["area_breeds"] == [] and found["run"]["members"] == 1
+    assert ("range", (0, 999), {}) in log  # read a page at a time
+
+
+def test_community_stats_are_none_if_not_set_up():
+    backend, log = make_backend()
+    backend.sign_in("charlie@example.com", "correct-horse")
+
+    def missing(name):
+        raise RuntimeError("relation does not exist")
+    backend.client.table = missing
+    assert backend.community_stats() is None

@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.42.0 - 2026-12-01 - Community stats
+- **Stats** in Social: switch Social from **Feed** to **Stats** to see how the whole community is spotting. Sightings per week, the most spotted breeds in the last 30 days, the top breeds in each town and the rarest breeds anyone has spotted.
+- The numbers are worked out every night from everyone who shares their sightings. They're counts only: nobody's name or exact spot is ever shown, a town only appears once 3 different members have spotted dogs there, and members under 18 are never counted in towns.
+- The privacy policy explains how the stats are made.
+
 ## 0.41.2 - 2026-12-01 - Headings no longer cropped
 - The handwritten headings (like "Spotted a dog?") were sometimes cut off along the top. They now have room, so nothing is clipped.
 

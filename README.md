@@ -16,7 +16,7 @@ It's inspired by bird-watching life lists, but for the dogs you pass in the park
 - **Badges**, in three kinds, each with its own hand-drawn icon: **Lifer badges** for your first lifer, then every 5 up to 100 and every 10 after that (Puppy steps, Quarter century, Halfway hound, Top dog … Leader of the pack), counting breeds and crosses; five rarer **Purebred badges** with a plum ring for 10, 25, 50, 100 and all 141 verified breeds; fun **Cross badges** (Matchmaker, Doodle collector, Family reunion), and **Weekly badges** for spotting the **breed of the week** (a new featured breed each Monday, shown on Spotted!). Your profile shows one kind at a time, with the next badge to earn and a progress bar up front, then all its badges (earned ones in colour), and the life list tells you how many lifers until the next one. When members who share their sightings earn a badge, it shows on that sighting in the Social feed.
 - **Life list**: progress towards all 141 breeds, the date you first saw each one and how many times, with a small photo of each breed zoomed in on its face (in colour once you've spotted it), filterable by collected or still to find, and searchable. Tap any breed to open its profile: a photo, a short intro, where it's from, its temperament and a fun fact.
 - **Your profile**: a unique username, any breed's photo as your profile picture, your favourite breed, and **dog profiles** for your own dogs (a unique @username, name, breed or cross of two breeds, bio and photo) so they can be tagged in posts, plus a summary of your spotting and every dog you've logged as a card, newest first, with its photo if it has one and its own delete button.
-- **Social**: the latest sightings from everyone in the community, newest post first (with the date seen too when it's a different day), with each spotter's name and picture, their photo and the dogs tagged in them. Tap a tagged **@dog** (or look one up with **Find a dog**) to open its page: its profile, every shared sighting it's tagged in and a gallery of their photos. Sharing is on by default for adults: new members are told so in a popup when they join, and can switch it off there or any time in Settings > Privacy. Sign-up asks the year you were born (you must be 13 or over), and members under 18 start with sharing off, as the UK Children's Code expects; they can switch it on themselves. **Like** a post, or open its **Comments** to read and write one (you need to be sharing your own sightings to comment; stopping sharing hides your comments). See something that shouldn't be there? **Report** it (inappropriate photo, not a dog, spam or something else): it disappears for you straight away and the owner reviews it. Or **block** the member from the same menu: their posts and dogs disappear for you (they aren't told), and you can unblock them in Settings > Privacy.
+- **Social**: the latest sightings from everyone in the community, newest post first (with the date seen too when it's a different day), with each spotter's name and picture, their photo and the dogs tagged in them. Tap a tagged **@dog** (or look one up with **Find a dog**) to open its page: its profile, every shared sighting it's tagged in and a gallery of their photos. Sharing is on by default for adults: new members are told so in a popup when they join, and can switch it off there or any time in Settings > Privacy. Sign-up asks the year you were born (you must be 13 or over), and members under 18 start with sharing off, as the UK Children's Code expects; they can switch it on themselves. **Like** a post, or open its **Comments** to read and write one (you need to be sharing your own sightings to comment; stopping sharing hides your comments). Switch Social to **Stats** for community numbers: sightings per week, the most spotted breeds this month, the top breeds in each town and the rarest breeds spotted, rebuilt every night (see [Data pipeline](#data-pipeline)). See something that shouldn't be there? **Report** it (inappropriate photo, not a dog, spam or something else): it disappears for you straight away and the owner reviews it. Or **block** the member from the same menu: their posts and dogs disappear for you (they aren't told), and you can unblock them in Settings > Privacy.
 - **Settings**: your account details and sign out, **Delete my account** (everything in it goes at once: profile, sightings, photos, dogs), the members you've blocked, plus **What's new**: the app's version number and recent updates (from [`CHANGELOG.md`](CHANGELOG.md)), the features coming next (straight from [`ROADMAP.md`](ROADMAP.md)) with a **+1** button on each so you can vote for what you want most, and a box to suggest new features, and the **Privacy policy** and **Terms of use** (also linked from the sign-in screen). A plum dot on the Settings tab tells you when there's an update you haven't seen.
 - **Demo mode**: with no database configured, the app still runs, keeping data in memory only.
 
@@ -29,7 +29,8 @@ It's inspired by bird-watching life lists, but for the dogs you pass in the park
 | Database | Supabase Postgres, with **row-level security** so users can only write their own rows, and only read others' shared sightings |
 | Photos | Supabase Storage: a private bucket, with each member's sighting and dog photos in their own folder |
 | Photo ID | A small pretrained image model (MobileNetV3, ImageNet) in ONNX format, run in the app with [ONNX Runtime](https://onnxruntime.ai), so photos never leave the server |
-| Data | Pandas |
+| Data | Pandas, plus a nightly pipeline (GitHub Actions + Python) that builds the community stats tables |
+| Charts | [Vega-Altair](https://altair-viz.github.io) (built into Streamlit) and plain HTML bars |
 | Tests | pytest, Streamlit `AppTest` for end-to-end flows, and a fake Supabase client |
 
 ```
@@ -40,6 +41,7 @@ project-cerberus/
 │   ├── backends.py         # SupabaseBackend (real) and MemoryBackend (tests/demo)
 │   ├── oauth.py            # Remembers a Google sign-in while the user is at Google
 │   ├── photo_id.py         # Photo ID: runs the breed model on a photo
+│   ├── stats.py            # Community stats: the pipeline's transform step and privacy rules
 │   └── remember.py         # "Keep me signed in" (browser storage)
 ├── .streamlit/config.toml  # Theme (colours, fonts, light/dark) and toolbar settings
 ├── assets/                 # The logo (logo.svg) and app icon (icon.png)
@@ -51,13 +53,24 @@ project-cerberus/
 ├── data/breed_faces.csv    # Where each photo's face is, for small pictures
 ├── data/photo_id_breeds.csv # Which of the model's dog classes are which of our breeds
 ├── models/dog_breeds.onnx  # The Photo ID model (22 MB)
-├── scripts/                # One-off helpers (breed photos, face crops, exporting the Photo ID model)
+├── scripts/                # nightly_stats.py (the stats pipeline), plus one-off helpers
+├── .github/workflows/      # Nightly stats job, and publishing the landing page
 ├── supabase/schema.sql     # Tables plus row-level security policies
 ├── CHANGELOG.md            # Version history, shown in Settings > What's new
 ├── site/                 # The Derlin landing page (derlin.app), built by scripts/build_site.py
 ├── ROADMAP.md              # The plan; its Now and Next items appear in the app
 └── tests/
 ```
+
+### Data pipeline
+
+The **Stats** view in Social is fed by a small nightly batch pipeline, the classic extract, transform, load:
+
+1. **Extract**: a [GitHub Actions](.github/workflows/nightly-stats.yml) job wakes at 02:17 UTC and [`scripts/nightly_stats.py`](scripts/nightly_stats.py) reads every sighting, who shares, and who may be under 18, using a secret key that lives only in GitHub's encrypted secrets (never in the app).
+2. **Transform**: [`cerberus/stats.py`](cerberus/stats.py) uses pandas to turn them into counts per breed per day and per breed per town, applying the privacy rules in one tested place: only shared sightings, no member ids, places cut down to the town, a town only shown once 3 different members spotted there, and under-18s never counted in towns.
+3. **Load**: one call to a Postgres function, `load_stats()`, swaps the new numbers in within a single transaction, so the app never sees half-written stats and a failed run leaves the last good ones.
+
+The app then reads three small tables with its normal publishable key. More in [docs/stats-pipeline.md](docs/stats-pipeline.md).
 
 **Security notes**
 - The app only ever uses Supabase's *publishable* (anon) key. Postgres row-level security policies in [`supabase/schema.sql`](supabase/schema.sql) enforce that each user can only change their own sightings, profile, votes and suggestions, even if someone calls the API directly. Members can read profiles and the sightings of people who share them (for the Social tab), but never emails or anyone's private sightings. Vote totals come from a database function that returns only counts, never who voted. Photos live in a private Supabase Storage bucket where each member has a folder only they can add to or delete from. Other members can see dog profile photos, and sighting photos only while that sighting is shared; the app shows them through links that expire after an hour. Breeds members add are readable by all members; only the owner (in the dashboard) can mark one rejected. Dog profiles are readable by all members but only their owner can change them; anyone can tag a dog in their own post, and the post's author or the dog's owner can remove a tag. Members can only see their own reports and blocks. Deleting your account goes through a database function that can delete only the caller's own account (the app removes its photos from Storage first).
@@ -118,6 +131,7 @@ Run the tests with `pytest`.
 - [x] Breed of the week, and likes and comments in Social
 - [x] Report a post, comment or dog profile: it disappears for you, and the owner reviews it
 - [x] Block a member, and delete your account in the app (both needed for the app stores)
+- [x] 📊 Community stats in Social, rebuilt every night by a small data pipeline
 - [x] 🎨 A new look: pencil-sketch dachshund logo, pistachio and plum colours, new fonts
 - [ ] 🔎 Dog identification: a wider project to identify dogs from photos, starting with Photo ID (done)
 - [ ] 🧠 Smarter Photo ID: our own model trained on all our breeds plus popular crosses like the Cockapoo

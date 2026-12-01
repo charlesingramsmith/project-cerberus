@@ -544,3 +544,83 @@ $$;
 
 revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+
+-- Community stats (Social > Stats), rebuilt every night by scripts/nightly_stats.py
+-- (.github/workflows/nightly-stats.yml). They hold counts only: no member ids, no exact
+-- places, and only sightings from members who share them (see cerberus/stats.py for the
+-- privacy rules). Members can read them; only the nightly job writes them, through
+-- load_stats() below with the project's secret key (never the app's publishable key).
+
+-- How many shared sightings of each breed were seen on each day. Breeds nobody has
+-- verified yet are counted together under "Other breeds".
+create table if not exists public.stats_breed_days (
+    day        date not null,
+    breed      text not null check (char_length(breed) between 1 and 210),
+    sightings  integer not null check (sightings > 0),
+    primary key (day, breed)
+);
+
+-- Breeds spotted in each area (the town part of "Where", like "London"). An area is only
+-- listed once at least 3 different members have spotted dogs there.
+create table if not exists public.stats_area_breeds (
+    area       text not null check (char_length(area) between 1 and 200),
+    breed      text not null check (char_length(breed) between 1 and 210),
+    sightings  integer not null check (sightings > 0),
+    primary key (area, breed)
+);
+
+-- One row per nightly run: when it ran and what it counted (the page shows the latest).
+create table if not exists public.stats_runs (
+    id         bigint generated always as identity primary key,
+    ran_at     timestamptz not null default now(),
+    sightings  integer not null,
+    members    integer not null,
+    areas      integer not null
+);
+
+alter table public.stats_breed_days enable row level security;
+alter table public.stats_area_breeds enable row level security;
+alter table public.stats_runs enable row level security;
+
+drop policy if exists "Members can read breed stats" on public.stats_breed_days;
+create policy "Members can read breed stats"
+    on public.stats_breed_days for select to authenticated using (true);
+
+drop policy if exists "Members can read area stats" on public.stats_area_breeds;
+create policy "Members can read area stats"
+    on public.stats_area_breeds for select to authenticated using (true);
+
+drop policy if exists "Members can read stats runs" on public.stats_runs;
+create policy "Members can read stats runs"
+    on public.stats_runs for select to authenticated using (true);
+
+-- The nightly job's "load" step: swap in the new numbers in one transaction, so the page
+-- never sees half-written stats. Each argument is a JSON list of rows. Only the secret
+-- key (the service_role) may call it.
+create or replace function public.load_stats(breed_days jsonb, area_breeds jsonb,
+                                             total_sightings integer, total_members integer)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+    delete from public.stats_breed_days where true;
+    insert into public.stats_breed_days (day, breed, sightings)
+        select r.day, r.breed, r.sightings
+        from jsonb_to_recordset(breed_days) as r(day date, breed text, sightings integer);
+
+    delete from public.stats_area_breeds where true;
+    insert into public.stats_area_breeds (area, breed, sightings)
+        select r.area, r.breed, r.sightings
+        from jsonb_to_recordset(area_breeds) as r(area text, breed text, sightings integer);
+
+    insert into public.stats_runs (sightings, members, areas)
+        values (total_sightings, total_members,
+                (select count(distinct area) from public.stats_area_breeds));
+end;
+$$;
+
+revoke execute on function public.load_stats(jsonb, jsonb, integer, integer)
+    from public, anon, authenticated;
+grant execute on function public.load_stats(jsonb, jsonb, integer, integer) to service_role;

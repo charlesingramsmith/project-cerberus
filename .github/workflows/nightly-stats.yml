@@ -1,0 +1,33 @@
+# The nightly stats pipeline: counts shared sightings into the tables behind Social > Stats.
+# What it does and how to set it up: docs/stats-pipeline.md.
+name: Nightly stats
+
+on:
+  schedule:
+    - cron: "17 2 * * *"  # every night at 02:17 UTC (GitHub runs it a little late at busy times)
+  workflow_dispatch:  # adds a "Run workflow" button on the Actions tab, to run it now
+
+permissions:
+  contents: read  # it only reads the code; it writes to Supabase, not to the repo
+
+concurrency:
+  group: nightly-stats  # never two runs at once
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Rebuild the stats
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/nightly_stats.py
