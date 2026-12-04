@@ -114,7 +114,7 @@ button[data-variant="segmented_control"][aria-checked="true"] * {
 [data-testid="stHeading"] :is(h1, h2, h3) { line-height: 1.4; padding-top: .1em; }
 [data-testid="stMainBlockContainer"] {
     max-width: 560px;
-    padding: 1rem 1rem 6rem;
+    padding: 4.75rem 1rem 7rem;  /* top clears the header logo; bottom clears the tab bar */
 }
 input, textarea { font-size: 16px !important; }
 .st-key-saved_sign_in { display: none; }  /* invisible "Keep me signed in" helper */
@@ -408,7 +408,7 @@ button { min-height: 2.75rem; }
 .st-key-main_nav [role="tablist"] {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
     gap: 0;
-    padding: 0 max(0px, calc((100vw - 560px) / 2)) env(safe-area-inset-bottom);
+    padding: 0 max(0px, calc((100vw - 560px) / 2)) max(env(safe-area-inset-bottom), 1.1rem);  /* a floor, since iPhone Safari reports 0 */
     background: #FBFAF8;  /* matches [theme.light] in .streamlit/config.toml */
     border-top: 1px solid rgba(128, 128, 128, .25);
 }
@@ -442,7 +442,7 @@ STREAMLIT_CLOUD_BADGE_CSS = """
 @media (max-width: 840px) {
     [data-testid="stMainBlockContainer"] { padding-bottom: 9rem; }
     .st-key-main_nav [role="tablist"] {
-        padding-bottom: calc(3rem + env(safe-area-inset-bottom));
+        padding-bottom: calc(3rem + max(env(safe-area-inset-bottom), 1.1rem));
     }
 }
 </style>
@@ -1370,24 +1370,19 @@ def chosen_breed_html(breed: str, photo: bytes | None) -> str:
 
 
 def botw_html() -> str:
-    """Spotted!'s "Breed of the week" card: this week's featured breed with its photo, and
-    whether you've spotted it yet this week (see logic.breed_of_the_week)."""
+    """Spotted!'s "Dog of the day" card: today's featured breed with its photo, and
+    whether you've spotted it yet today (see logic.breed_of_the_day)."""
     today = dt.date.today()
-    week = logic.week_start(today)
-    pick = logic.breed_of_the_week(today, listed)
+    pick = logic.breed_of_the_day(today, listed)
     mine = sightings[(sightings["breed"] == pick)
-                     & (sightings["seen_on"].astype(str) >= week.isoformat())
-                     & (sightings["seen_on"].astype(str) <= (week + dt.timedelta(days=6)).isoformat())]
+                     & (sightings["seen_on"].astype(str) == today.isoformat())]
     info = breed_profiles.get(pick)
     thumb = (f'<span class="thumb">{breed_photo_html(info, pick)}</span>'
              if info and info.image_url
              else f'<span class="thumb icon">{sketches.svg("dog")}</span>')
-    left = 6 - today.weekday()
-    sub = (f'{sketches.svg("check")} You\'ve spotted it this week' if len(mine)
-           else "Spot one by Sunday to earn a Weekly badge" if left > 1 else
-           "Spot one today to earn a Weekly badge" if left == 0 else
-           "Spot one by tomorrow to earn a Weekly badge")
-    return (f'<div class="botw-card"><div class="label">Breed of the week</div>'
+    sub = (f'{sketches.svg("check")} You\'ve spotted it today' if len(mine)
+           else "Spot one today to earn a Daily badge")
+    return (f'<div class="botw-card"><div class="label">Dog of the day</div>'
             f'<div class="cerb-row guess">{thumb}<span class="main">'
             f'<span class="name">{html.escape(pick)}</span><br>'
             f'<span class="sub">{sub}</span></span></div></div>')

@@ -1270,15 +1270,15 @@ def test_cancelled_apple_sign_in_names_apple(monkeypatch):
     assert "Apple sign-in was cancelled" in back.info[0].value
 
 
-def test_spotted_shows_the_breed_of_the_week(at):
+def test_spotted_shows_the_breed_of_the_day(at):
     sign_up(at)
-    pick = logic.breed_of_the_week(dt.date.today(), set(logic.load_breeds()["breed"]))
+    pick = logic.breed_of_the_day(dt.date.today(), set(logic.load_breeds()["breed"]))
     card = next(m.value for m in at.markdown if "botw-card" in m.value)
-    assert pick in card and "Breed of the week" in card
-    # Spotting it this week earns the Weekly badge.
+    assert pick in card and "Dog of the day" in card
+    # Spotting it today earns the Daily badge.
     log_breed(at, pick)
-    assert any("Weekly spotter" in s.value for s in at.success)
-    assert "You've spotted it this week" in next(
+    assert any("Daily spotter" in s.value for s in at.success)
+    assert "You've spotted it today" in next(
         m.value for m in at.markdown if "botw-card" in m.value)
 
 

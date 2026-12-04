@@ -6,6 +6,12 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.43.0 - 2026-12-04 - Dog of the day and iPhone spacing
+- **Breed of the week** is now **Dog of the day**: a new featured breed every day on Spotted!.
+- Daily badges replace Weekly badges: Daily spotter, Week of dogs (7 days), Monthly regular (30), Century hound (100) and Year of the dog (365).
+- The logo no longer covers the top of page headings on iPhone.
+- The bottom tab bar sits a little higher, clear of the iPhone's home bar.
+
 ## 0.42.1 - 2026-12-01 - Stats fix
 - The nightly stats now count sightings logged without a "Where", so **Social > Stats** fills in properly.
 
