@@ -908,25 +908,20 @@ def tagged_breed(dogs: list[dict]) -> str | None:
     return None
 
 
-# --- Breed of the week ---------------------------------------------------------------------
+# --- Dog of the day ---------------------------------------------------------------------
 
 def _as_date(value) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
 
 
-def week_start(day: date) -> date:
-    """The Monday of the week `day` is in (weeks run Monday to Sunday)."""
-    return day - timedelta(days=day.weekday())
-
-
-def breed_of_the_week(day: date, listed: Iterable[str]) -> str:
-    """The featured breed for the week `day` is in: one verified breed, the same for
-    everyone and worked out from the date alone (no table), so it changes by itself every
-    Monday. Each week every breed gets a scrambled score and the lowest wins, so adding a
-    breed only changes a week's pick if the new one happens to score lowest."""
-    week = week_start(day).isoformat()
+def breed_of_the_day(day: date, listed: Iterable[str]) -> str:
+    """The featured breed for `day`: one verified breed, the same for everyone and worked
+    out from the date alone (no table), so it changes by itself every day. Each day every
+    breed gets a scrambled score and the lowest wins, so adding a breed only changes a
+    day's pick if the new one happens to score lowest."""
+    key = day.isoformat()
     return min(sorted(listed),
-               key=lambda b: hashlib.sha256(f"{week}:{b}".encode()).hexdigest())
+               key=lambda b: hashlib.sha256(f"{key}:{b}".encode()).hexdigest())
 
 
 # --- Badges: milestones earned from what you've spotted ----------------------------------
@@ -938,7 +933,7 @@ def breed_of_the_week(day: date, listed: Iterable[str]) -> str:
 #   purebred: fewer, rarer badges. Counts verified breeds only.
 #   cross:    a few fun ones for cross breeds (first cross, Poodle crosses, a cross
 #             spotted along with both of its parent breeds).
-#   botw:     weeks you spotted the breed of the week (see breed_of_the_week). Needs the
+#   botw:     days you spotted the dog of the day (see breed_of_the_day). Needs the
 #             verified list, so it only counts when `listed` is given.
 
 LIFER, PUREBRED, CROSS_TRACK, BOTW = "lifer", "purebred", "cross", "botw"
@@ -946,8 +941,8 @@ BADGE_TRACKS = {  # track -> (heading, what's counted, short intro), in the orde
     LIFER: ("Lifers", "lifers", "Every new breed or cross you spot moves you up."),
     PUREBRED: ("Purebreds", "breeds", "Fewer and rarer: only verified breeds count."),
     CROSS_TRACK: ("Crosses", "", "Just for fun, for spotting cross breeds."),
-    BOTW: ("Weekly", "weeks", "Spot the breed of the week, shown on Spotted!, in a week it's "
-                               "featured."),
+    BOTW: ("Daily", "days", "Spot the dog of the day, shown on Spotted!, on the day it's "
+                            "featured."),
 }
 
 
@@ -968,8 +963,8 @@ class Badge:
         if self.track == PUREBRED:
             return f"Spot {self.goal} different purebreds"
         if self.track == BOTW:
-            return ("Spot the breed of the week" if self.goal == 1 else
-                    f"Spot the breed of the week in {self.goal} different weeks")
+            return ("Spot the dog of the day" if self.goal == 1 else
+                    f"Spot the dog of the day on {self.goal} different days")
         return "Spot your first lifer" if self.goal == 1 else f"Spot {self.goal} lifers"
 
     @property
@@ -1033,13 +1028,13 @@ CROSS_BADGES = (
           "Spot a cross and both of its parent breeds"),
 )
 
-# Breed of the week: one for each different week you spotted that week's featured breed.
+# Dog of the day: one for each different day you spotted that day's featured breed.
 BOTW_BADGES = (
-    Badge("botw-1", "sparkle", "Weekly spotter", 1, BOTW),
-    Badge("botw-4", "medal", "Monthly regular", 4, BOTW),
-    Badge("botw-13", "rosette", "Seasonal spotter", 13, BOTW),
-    Badge("botw-26", "trophy", "Half-year hound", 26, BOTW),
-    Badge("botw-52", "crown", "Year of the dog", 52, BOTW),
+    Badge("botw-1", "sparkle", "Daily spotter", 1, BOTW),
+    Badge("botw-7", "medal", "Week of dogs", 7, BOTW),
+    Badge("botw-30", "rosette", "Monthly regular", 30, BOTW),
+    Badge("botw-100", "trophy", "Century hound", 100, BOTW),
+    Badge("botw-365", "crown", "Year of the dog", 365, BOTW),
 )
 
 ALL_BADGES = BADGES + PUREBRED_BADGES + CROSS_BADGES + BOTW_BADGES
@@ -1083,18 +1078,18 @@ def _badge_events(sightings: Iterable[dict], listed: set[str] | None) -> dict[st
         parents = cross_parents(cross)
         if all(p in firsts for p in parents):
             families.append(max(key, *(firsts[p] for p in parents)))
-    weekly: dict[date, tuple] = {}  # week -> its first sighting of that week's breed
+    daily: dict[date, tuple] = {}  # day -> its first sighting of that day's breed
     if listed:
         picks: dict[date, str] = {}
         for s in sightings:
-            week = week_start(_as_date(s["seen_on"]))
-            if week not in picks:
-                picks[week] = breed_of_the_week(week, listed)
+            day = _as_date(s["seen_on"])
+            if day not in picks:
+                picks[day] = breed_of_the_day(day, listed)
             key = (str(s["seen_on"]), s["id"])
-            if s["breed"] == picks[week] and (week not in weekly or key < weekly[week]):
-                weekly[week] = key
+            if s["breed"] == picks[day] and (day not in daily or key < daily[day]):
+                daily[day] = key
     return {
-        BOTW: sorted(weekly.values()),
+        BOTW: sorted(daily.values()),
         LIFER: sorted(k for b, k in firsts.items()
                       if verified(b) or (CROSSES_ARE_LIFERS and is_cross(b))),
         PUREBRED: sorted(k for b, k in firsts.items() if verified(b)),
