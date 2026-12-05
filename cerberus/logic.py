@@ -123,11 +123,23 @@ def sightings_frame(rows: list[dict]) -> pd.DataFrame:
 
 # --- Sighting photos ---------------------------------------------------------------
 
-PHOTO_TYPES = ["jpg", "jpeg", "png", "webp"]  # what the photo picker accepts
+# Pillow reads JPG, PNG, WebP, GIF, BMP and TIFF itself; pillow-heif adds HEIC/HEIF (the
+# iPhone's default) and AVIF. The picker takes any file and checks it in prepare_photo.
 MAX_PHOTO_UPLOAD_MB = 20  # a phone camera photo is usually 2-8 MB
 PHOTO_MAX_SIDE = 1600  # px: plenty for Photo ID, and about 300 KB as a JPEG
 PHOTO_QUALITY = 85
-NOT_A_PHOTO = "That file doesn't look like a photo. Try a JPG or PNG."
+NOT_A_PHOTO = ("That image type isn't supported. Try a JPG, PNG, WebP, HEIC, AVIF or GIF "
+               "photo.")
+
+
+def _enable_heif() -> None:
+    """Teach Pillow to open HEIC/HEIF and AVIF photos. Safe to call more than once; if the
+    add-on can't load, those types simply stay unsupported."""
+    try:
+        from pillow_heif import register_heif_opener
+        register_heif_opener()
+    except Exception:
+        pass
 
 
 def prepare_photo(data: bytes, max_side: int = PHOTO_MAX_SIDE) -> bytes:
@@ -140,6 +152,7 @@ def prepare_photo(data: bytes, max_side: int = PHOTO_MAX_SIDE) -> bytes:
     """
     from PIL import Image, ImageOps  # Pillow comes with Streamlit
 
+    _enable_heif()
     try:
         with Image.open(io.BytesIO(data)) as img:
             img = ImageOps.exif_transpose(img)
@@ -197,6 +210,7 @@ def photo_details(data: bytes) -> PhotoDetails:
     """
     from PIL import Image  # Pillow comes with Streamlit
 
+    _enable_heif()
     try:
         with Image.open(io.BytesIO(data)) as img:
             exif = img.getexif()

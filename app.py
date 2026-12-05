@@ -969,7 +969,7 @@ CROSS_CHIP = f'<span class="cerb-chip cross">{logic.CROSS}</span>'
 # (".jpg,.png,..."). Android Chrome then shows only its file browser, with no gallery and
 # often no camera. Telling the page "any image" makes Android offer Camera, Photos and
 # Files together; iPhone already offers its library and camera. The picker itself still
-# only takes the allowed types.
+# only takes images it can read (checked in logic.prepare_photo, which says so otherwise).
 ANY_IMAGE_JS = """
 <script>
 if (!window.cerberusAnyImage) {
@@ -1009,7 +1009,7 @@ def photo_picker(key: str, note: str, max_side: int = logic.PHOTO_MAX_SIDE) -> b
         preview = st.container()
         with st.container(horizontal=True, gap="small"):
             photo = st.file_uploader(
-                "Photo (optional)", type=logic.PHOTO_TYPES, key=f"{key}_{n}",
+                "Photo (optional)", key=f"{key}_{n}",
                 max_upload_size=logic.MAX_PHOTO_UPLOAD_MB, label_visibility="collapsed")
             if photo is not None:
                 st.button("Remove", key=f"{key}_remove_{n}", icon=":material/delete:",
