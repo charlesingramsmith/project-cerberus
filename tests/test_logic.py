@@ -442,7 +442,7 @@ def make_image(size=(4000, 3000), orientation=None, gps=False, fmt="JPEG") -> by
     if gps:
         exif[0x8825] = {2: (51.0, 30.0, 0.0)}  # GPS latitude
     out = io.BytesIO()
-    img.save(out, format=fmt, exif=exif)
+    img.save(out, format=fmt, exif=exif.tobytes())
     return out.getvalue()
 
 
@@ -478,7 +478,7 @@ def test_photo_metadata_such_as_gps_is_removed():
 
 
 def test_files_that_are_not_photos_are_refused():
-    with pytest.raises(ValueError, match="doesn't look like a photo"):
+    with pytest.raises(ValueError, match="isn't supported"):
         logic.prepare_photo(b"definitely not a jpeg")
 
 
@@ -910,3 +910,34 @@ def test_comments_can_be_reported_but_not_for_a_photo():
     logic.check_report("comment", "spam")
     with pytest.raises(ValueError):
         logic.check_report("comment", "photo")
+
+
+def heic_or_avif(fmt: str) -> bytes:
+    import io
+
+    import pillow_heif
+    from PIL import Image
+
+    pillow_heif.register_heif_opener()
+    exif = Image.Exif()
+    exif.get_ifd(0x8769)[0x9003] = "2025:06:01 10:00:00"  # date taken
+    out = io.BytesIO()
+    Image.new("RGB", (400, 300), "tan").save(out, format=fmt, exif=exif.tobytes())
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("fmt", ["HEIF", "AVIF"])
+def test_prepare_photo_reads_iphone_and_modern_formats(fmt):
+    original = heic_or_avif(fmt)
+    assert open_image(logic.prepare_photo(original)).format == "JPEG"
+    assert logic.photo_details(original).taken_on == date(2025, 6, 1)
+
+
+@pytest.mark.parametrize("fmt", ["GIF", "WEBP", "BMP"])
+def test_prepare_photo_reads_other_common_types(fmt):
+    assert open_image(logic.prepare_photo(make_image((400, 300), fmt=fmt))).format == "JPEG"
+
+
+def test_unsupported_image_type_says_so():
+    with pytest.raises(ValueError, match="isn't supported"):
+        logic.prepare_photo(b"%PDF-1.7 not an image")

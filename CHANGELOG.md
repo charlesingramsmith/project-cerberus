@@ -6,6 +6,10 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.44.0 - 2026-12-05 - More photo types
+- Photos from iPhones (HEIC) and in AVIF, GIF, WebP and BMP now work when you add a photo, with the date and place still filled in where the photo has them.
+- If a file isn't a photo we can read, Derlin now says the image type isn't supported instead of doing nothing.
+
 ## 0.43.2 - 2026-12-05 - Photo ID always gives a best guess
 - Photo ID now always shows its best guess for a dog photo, even when it isn't sure. Weak guesses are labelled "Long shot".
 
