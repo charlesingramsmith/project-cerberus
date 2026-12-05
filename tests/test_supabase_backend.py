@@ -4,8 +4,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from cerberus import logic
+from cerberus import backends, logic
 from cerberus.backends import AuthError, SupabaseBackend
+
+
+@pytest.fixture(autouse=True)
+def fresh_reads(monkeypatch):
+    """These tests swap the fake database between reads, so nothing is remembered
+    (remembering itself is tested at the end of this file)."""
+    monkeypatch.setattr(backends, "REMEMBER_SECONDS", 0)
 
 
 class FakeQuery:
@@ -730,3 +737,36 @@ def test_friendly_auth_messages():
     assert "wait a minute" in rate and "newest" in rate
     assert "isn't confirmed" in friendly_auth_message(Err("Email not confirmed", "email_not_confirmed"))
     assert friendly_auth_message(Err("Invalid login credentials")) == "Invalid login credentials"
+
+
+# --- Remembering reads between taps -------------------------------------------------
+
+def test_reads_are_remembered_until_something_changes(monkeypatch):
+    monkeypatch.setattr(backends, "REMEMBER_SECONDS", 300)
+    backend, log = make_backend()
+    backend.sign_in("charlie@example.com", "correct-horse")
+    backend.client.table = lambda name: FakeQuery(log, [{"name": "Cavapoo"}])
+    assert backend.list_user_breeds() == ["Cavapoo"]
+    asked = len(log)
+    assert backend.list_user_breeds() == ["Cavapoo"]
+    assert len(log) == asked  # the second tap didn't ask the database again
+
+    backend.add_user_breed("Sprocker Spaniel")  # any change forgets what was remembered
+    backend.client.table = lambda name: FakeQuery(log, [{"name": "Cavapoo"},
+                                                        {"name": "Sprocker Spaniel"}])
+    assert backend.list_user_breeds() == ["Cavapoo", "Sprocker Spaniel"]
+
+
+def test_remembered_reads_expire(monkeypatch):
+    monkeypatch.setattr(backends, "REMEMBER_SECONDS", 300)
+    clock = [1000.0]
+    monkeypatch.setattr(backends.time, "monotonic", lambda: clock[0])
+    backend, log = make_backend()
+    backend.sign_in("charlie@example.com", "correct-horse")
+    backend.client.table = lambda name: FakeQuery(log, [{"name": "Cavapoo"}])
+    backend.list_user_breeds()
+    backend.client.table = lambda name: FakeQuery(log, [{"name": "Lurcher Cross"}])
+    clock[0] += 299
+    assert backend.list_user_breeds() == ["Cavapoo"]
+    clock[0] += 2  # another member's new breed shows within REMEMBER_SECONDS
+    assert backend.list_user_breeds() == ["Lurcher Cross"]

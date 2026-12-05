@@ -461,6 +461,7 @@ def sketch_css() -> str:
     camera, swap = sketches.data_uri("camera"), sketches.data_uri("swap")
     heart = sketches.data_uri("heart")
     return f"""<style>
+{sketches.icon_css()}
 {tabs}
 [class*="st-key-photo_pick_"] [data-testid="stFileUploaderDropzone"] button::before {{
     content: ""; display: inline-block; width: 1.4rem; height: 1.4rem;
@@ -922,7 +923,7 @@ def face_balloons_html(breed: str) -> str:
     for spot in logic.celebration_layout(breed):
         photo = breed_profiles.get(spot["breed"])
         inside = (breed_photo_html(photo, box_px=80) if photo and photo.image_url
-                  else sketches.svg("dog"))
+                  else sketches.icon("dog"))
         balloons.append(
             f'<span class="face-balloon" style="left:{spot["left"]}%;'
             f'width:{spot["size"]}rem;height:{spot["size"]}rem;'
@@ -937,7 +938,7 @@ def avatar_html(avatar: str, css: str) -> str:
     photo = breed_profiles.get(avatar)
     if photo and photo.image_url:
         return f'<span class="{css} pic">{breed_photo_html(photo, avatar)}</span>'
-    return f'<span class="{css} sketched">{sketches.svg("dog")}</span>'
+    return f'<span class="{css} sketched">{sketches.icon("dog")}</span>'
 
 
 try:
@@ -1100,7 +1101,7 @@ def photo_id_suggestions(photo: bytes):
         st.session_state.photo_id_result = cached
     result = cached[1]
     with st.container(key="photo_id"):
-        st.markdown(f'<p class="cerb-label">{sketches.svg("magnifier")} <b>Photo ID</b></p>',
+        st.markdown(f'<p class="cerb-label">{sketches.icon("magnifier")} <b>Photo ID</b></p>',
                     unsafe_allow_html=True)
         if not result.is_dog:
             st.caption("Photo ID can't spot a dog in this photo. Pick the breed yourself.")
@@ -1384,9 +1385,9 @@ def chosen_breed_html(breed: str, photo: bytes | None) -> str:
     info = breed_profiles.get(breed)
     thumb = (f'<span class="thumb">{breed_photo_html(info, breed)}</span>'
              if info and info.image_url
-             else f'<span class="thumb icon">{sketches.svg("dog")}</span>')
+             else f'<span class="thumb icon">{sketches.icon("dog")}</span>')
     if logic.is_lifer(sightings, breed, listed):
-        sub = f'{sketches.svg("sparkle")} New for your life list{breed_chip(breed)}'
+        sub = f'{sketches.icon("sparkle")} New for your life list{breed_chip(breed)}'
     elif breed not in listed:
         sub = breed_chip(breed)
     else:
@@ -1406,8 +1407,8 @@ def botw_html() -> str:
     info = breed_profiles.get(pick)
     thumb = (f'<span class="thumb">{breed_photo_html(info, pick)}</span>'
              if info and info.image_url
-             else f'<span class="thumb icon">{sketches.svg("dog")}</span>')
-    sub = (f'{sketches.svg("check")} You\'ve spotted it today' if len(mine)
+             else f'<span class="thumb icon">{sketches.icon("dog")}</span>')
+    sub = (f'{sketches.icon("check")} You\'ve spotted it today' if len(mine)
            else "Spot one today to earn a Daily badge")
     return (f'<div class="botw-card"><div class="label">Dog of the day</div>'
             f'<div class="cerb-row guess">{thumb}<span class="main">'
@@ -1584,18 +1585,18 @@ def breed_profile_html(profile: logic.BreedProfile | None) -> str:
         )
     return (
         f'<div class="cerb-profile">{photo}'
-        f'<p><span class="cerb-chip verified">{sketches.svg("check")} Verified breed</span></p>'
+        f'<p><span class="cerb-chip verified">{sketches.icon("check")} Verified breed</span></p>'
         f'<p>{esc(profile.intro)}</p>'
         f'<div class="facts"><b>From:</b> {esc(profile.origin)}<br>'
         f'<b>Temperament:</b> {esc(profile.temperament)}</div>'
-        f'<div class="fun">{sketches.svg("bulb")} <b>Fun fact:</b> {esc(profile.fun_fact)}</div></div>'
+        f'<div class="fun">{sketches.icon("bulb")} <b>Fun fact:</b> {esc(profile.fun_fact)}</div></div>'
     )
 
 
 def breed_thumb(profile: logic.BreedProfile | None, tick: bool = False) -> str:
     """A breed's small square photo (an empty grey square if it has none)."""
     img = breed_photo_html(profile) if profile and profile.image_url else ""
-    tick_html = f'<span class="tick">{sketches.svg("check")}</span>' if tick else ""
+    tick_html = f'<span class="tick">{sketches.icon("check")}</span>' if tick else ""
     return f'<span class="thumb">{img}{tick_html}</span>'
 
 
@@ -1620,7 +1621,7 @@ def life_row(row, profile: logic.BreedProfile | None) -> str:
 
 def unverified_row(row, chip: str = UNVERIFIED_CHIP) -> str:
     """A breed that isn't verified yet (or a cross), as a plain row with no photo."""
-    return (f'<div class="cerb-row"><span class="thumb icon">{sketches.svg("dog")}</span><div class="main">'
+    return (f'<div class="cerb-row"><span class="thumb icon">{sketches.icon("dog")}</span><div class="main">'
             f'<div class="name">{html.escape(row.breed)}{chip}</div>'
             f'<div class="sub">First seen {row.first_seen} · seen {row.times_seen}×</div>'
             f'</div></div>')
@@ -1699,7 +1700,7 @@ def badges_section():
         up = min(coming, key=lambda p: (p.to_go, p.badge.goal))
         st.markdown(
             f'<div class="cerb-next-badge {up.badge.track}"><span class="icon">'
-            f'{sketches.svg(up.badge.icon)}</span><div class="main">'
+            f'{sketches.icon(up.badge.icon)}</span><div class="main">'
             f'<div class="label">Next up</div><b>{html.escape(up.badge.name)}</b><br>'
             f'<span class="sub">{html.escape(up.badge.description)}'
             + (f": {up.have}/{up.badge.goal} {html.escape(up.badge.unit)}"
@@ -1729,7 +1730,7 @@ def badge_html(p: logic.BadgeProgress, hint: str = "") -> str:
         sub = f"{p.have}/{p.badge.goal} {p.badge.unit}" if p.badge.goal > 1 else "Not yet"
     hint = f" {hint}" if hint and not p.earned else ""
     return (f'<details class="{css}"><summary>'
-            f'<span class="icon">{sketches.svg(p.badge.icon)}</span>'
+            f'<span class="icon">{sketches.icon(p.badge.icon)}</span>'
             f'<div class="name">{html.escape(p.badge.name)}</div><div class="sub">{sub}</div>'
             f'</summary><div class="how">{html.escape(p.badge.description)}.'
             f'{html.escape(hint)}</div></details>')
@@ -2072,15 +2073,15 @@ def feed_post(post: dict, links: dict[str, str], tags: bool = True) -> str:
     seen = (f'<div class="sub">Seen {seen_on.day} {seen_on:%b %Y}</div>'
             if seen_on != posted else "")
     who = f"<b>{html.escape(post['username'])}</b>" + (" (you)" if post["user_id"] == user.id else "")
-    details = [f"{sketches.svg('pin')} {html.escape(post['location'])}" if post.get("location") else "",
-               f"{sketches.svg('dog')} {html.escape(post['dog_name'])}" if post.get("dog_name") else ""]
+    details = [f"{sketches.icon('pin')} {html.escape(post['location'])}" if post.get("location") else "",
+               f"{sketches.icon('dog')} {html.escape(post['dog_name'])}" if post.get("dog_name") else ""]
     lines = [" · ".join(d for d in details if d), html.escape(post.get("notes") or "")]
     photo = (f'<img class="sighting-photo" src="{html.escape(links[post["photo_path"]])}" '
              f'alt="A {html.escape(post["breed"])}" loading="lazy">'
              if post.get("photo_path") in links else "")
     tags = dog_tags_html(post.get("dog_ids")) if tags else ""
     earned = "".join(
-        f'<div class="earned {badge.track}">{sketches.svg(badge.icon)} Earned the '
+        f'<div class="earned {badge.track}">{sketches.icon(badge.icon)} Earned the '
         f'<b>{html.escape(badge.name)}</b> badge: {html.escape(badge.description.lower())}!</div>'
         for key in post.get("badges") or [] if (badge := logic.BADGES_BY_KEY.get(key)))
     return (
@@ -2228,7 +2229,7 @@ def stat_rows(ranking: list[tuple[str, int]], rare: bool = False) -> str:
     for breed, n in ranking:
         profile = breed_profiles.get(breed)
         thumb = (breed_thumb(profile) if profile else
-                 f'<span class="thumb icon">{sketches.svg("dog")}</span>')
+                 f'<span class="thumb icon">{sketches.icon("dog")}</span>')
         if rare:
             detail = f'<div class="sub">Spotted {TIMES.get(n, f"{n} times")}</div>'
         else:
@@ -2324,6 +2325,8 @@ with tab_social:
             feed_view()
 
 # --- Settings ------------------------------------------------------------------------------
+EARLIER_SHOWN = 5  # updates under "Earlier updates" before "Show older updates"
+
 def release_card(release: logic.Release, border: bool = True):
     released = dt.date.fromisoformat(release.date)
     # "New" marks the update that made the dot on Settings appear, for this visit.
@@ -2405,20 +2408,28 @@ with tab_settings:
         release_card(releases[0])
         if len(releases) > 1:
             with st.expander("Earlier updates"):
-                for release in releases[1:]:
-                    release_card(release, border=False)
+                # Only built while Settings is open (every card is sent on each tap), and
+                # the oldest only on request.
+                if tab_settings.open:
+                    for release in releases[1:EARLIER_SHOWN + 1]:
+                        release_card(release, border=False)
+                    if len(releases) > EARLIER_SHOWN + 1 and st.toggle(
+                            "Show older updates", key="older_updates"):
+                        for release in releases[EARLIER_SHOWN + 1:]:
+                            release_card(release, border=False)
 
     # Coming next, with a +1 button per feature (one vote each, tap again to take it back).
     st.subheader("Coming next")
     st.caption("Tap +1 on the features you'd most like to see.")
-    try:
-        vote_counts, my_votes = backend.feature_vote_counts(), backend.my_feature_votes()
-        voting = True
-    except AuthError as err:
-        end_session(str(err))
-    except Exception:  # e.g. the vote tables haven't been created in Supabase yet
-        vote_counts, my_votes, voting = {}, set(), False
-        st.caption("Voting isn't available right now.")
+    vote_counts, my_votes, voting = {}, set(), False
+    if tab_settings.open:  # only ask for the votes while someone is looking at them
+        try:
+            vote_counts, my_votes = backend.feature_vote_counts(), backend.my_feature_votes()
+            voting = True
+        except AuthError as err:
+            end_session(str(err))
+        except Exception:  # e.g. the vote tables haven't been created in Supabase yet
+            st.caption("Voting isn't available right now.")
     for item in upcoming:
         with st.container(border=True):
             # wrap=False keeps the +1 on the right, even when the text is long on a phone.

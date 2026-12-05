@@ -45,6 +45,7 @@ project-cerberus/
 │   └── remember.py         # "Keep me signed in" (browser storage)
 ├── .streamlit/config.toml  # Theme (colours, fonts, light/dark) and toolbar settings
 ├── assets/                 # The logo (logo.svg) and app icon (icon.png)
+├── static/sketches/        # The hand-drawn icons as files (served at app/static/, built by scripts/build_site.py)
 ├── legal/                  # Privacy policy and terms of use (shown in the app)
 ├── docs/                   # Setup guides (Google sign-in, Supabase CLI, reviewing added breeds)
 ├── data/breeds.csv         # AKC 2025 top 100 (with rank), plus 41 more Photo ID knows and 24 common UK breeds
@@ -133,6 +134,7 @@ Run the tests with `pytest`.
 - [x] Block a member, and delete your account in the app (both needed for the app stores)
 - [x] 📊 Community stats in Social, rebuilt every night by a small data pipeline
 - [x] 🎨 A new look: pencil-sketch dachshund logo, pistachio and plum colours, new fonts
+- [ ] ⚡ A faster app: quick wins done (remembered data, compression, lighter pages); a one-trip Social feed and self-hosted breed photos next
 - [ ] 🔎 Dog identification: a wider project to identify dogs from photos, starting with Photo ID (done)
 - [ ] 🧠 Smarter Photo ID: our own model trained on all our breeds plus popular crosses like the Cockapoo
 - [ ] 🧠 Opt-in: share your confirmed photos to help train the model

@@ -14,7 +14,10 @@ import base64
 import hashlib
 import itertools
 import re
+import copy
+import functools
 import secrets
+import time
 import uuid
 from collections import Counter
 from dataclasses import dataclass
@@ -339,6 +342,66 @@ def _check_photo_path(user: User, path: str) -> None:
 
 # --- Supabase ---------------------------------------------------------------------
 
+# --- Remembering reads between taps ------------------------------------------------
+# Streamlit reruns the whole app on every tap, and each run used to ask the database the
+# same ~10 questions again, one after another (about 0.8 s). So both backends remember
+# the answers below for a few minutes, and forget them all as soon as anything else is
+# called (a post, a like, signing out...), so your own changes always show at once.
+# Other members' changes (a new dog, an added breed) show within REMEMBER_SECONDS.
+# Each browser session has its own backend, so nothing is ever shared between members.
+REMEMBER_SECONDS = 5 * 60
+REMEMBERED = frozenset({"list_sightings", "my_profile", "list_user_breeds", "list_dogs",
+                        "my_reports", "blocked_members", "feature_vote_counts",
+                        "my_feature_votes"})
+# Reads that are fetched fresh each time and change nothing, so they keep what's
+# remembered. Every other public method counts as a change and forgets it all.
+JUST_READS = frozenset({"refresh_token", "photo_urls", "social_feed", "dog_sightings",
+                        "community_stats", "seen_version", "birth_year", "needs_birth_year",
+                        "start_oauth_sign_in"})
+
+
+def _remembered(method):
+    @functools.wraps(method)
+    def remembered(self, *args, **kwargs):
+        memo = self.__dict__.setdefault("_memo", {})
+        key = (method.__name__, args, tuple(sorted(kwargs.items())))
+        now = time.monotonic()
+        if key in memo and now - memo[key][0] < REMEMBER_SECONDS:
+            return copy.deepcopy(memo[key][1])  # a copy, so the app can't change the memo
+        value = method(self, *args, **kwargs)
+        memo[key] = (now, copy.deepcopy(value))
+        return value
+    return remembered
+
+
+def _forgetting(method):
+    @functools.wraps(method)
+    def forgetting(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        finally:  # even if it failed part-way, the data may have changed
+            self.forget()
+    return forgetting
+
+
+def remember_reads(cls):
+    """Class decorator: remember REMEMBERED reads, forget them after any other call."""
+    for name, method in list(vars(cls).items()):
+        if name.startswith("_") or not callable(method) or isinstance(method, staticmethod):
+            continue
+        if name in REMEMBERED:
+            setattr(cls, name, _remembered(method))
+        elif name not in JUST_READS:
+            setattr(cls, name, _forgetting(method))
+
+    def forget(self):
+        """Drop every remembered answer (the next read asks the database again)."""
+        self.__dict__["_memo"] = {}
+    cls.forget = forget
+    return cls
+
+
+@remember_reads
 class SupabaseBackend:
     demo = False
     profile_is_new = False  # a class default, so backends from before a deploy have it too
@@ -898,6 +961,7 @@ def _all_rows(query_for_range) -> list[dict]:
 
 # --- In-memory (tests and demo mode) ---------------------------------------------
 
+@remember_reads
 class MemoryBackend:
     demo = True
     profile_is_new = False
