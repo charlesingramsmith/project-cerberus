@@ -6,6 +6,9 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.43.1 - 2026-12-05 - Android photo picker
+- On Android, **Add photo** now offers your gallery as well as the camera.
+
 ## 0.43.0 - 2026-12-04 - Dog of the day and iPhone spacing
 - **Breed of the week** is now **Dog of the day**: a new featured breed every day on Spotted!.
 - Daily badges replace Weekly badges: Daily spotter, Week of dogs (7 days), Monthly regular (30), Century hound (100) and Year of the dog (365).

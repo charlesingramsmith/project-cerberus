@@ -965,6 +965,26 @@ CROSS_CHIP = f'<span class="cerb-chip cross">{logic.CROSS}</span>'
 
 
 
+# Streamlit turns the picker's allowed types into an accept list of file extensions
+# (".jpg,.png,..."). Android Chrome then shows only its file browser, with no gallery and
+# often no camera. Telling the page "any image" makes Android offer Camera, Photos and
+# Files together; iPhone already offers its library and camera. The picker itself still
+# only takes the allowed types.
+ANY_IMAGE_JS = """
+<script>
+if (!window.cerberusAnyImage) {
+  window.cerberusAnyImage = true;
+  const widen = () => document.querySelectorAll(
+    '[class*="st-key-photo_pick_"] input[type="file"]').forEach((box) => {
+      if (box.accept !== "image/*") box.accept = "image/*";
+    });
+  new MutationObserver(widen).observe(document.body, {childList: true, subtree: true});
+  widen();
+}
+</script>
+"""
+
+
 def clear_photo(key: str):
     """Empty a photo_picker (after saving, or when Remove is tapped)."""
     st.session_state[f"{key}_n"] = st.session_state.get(f"{key}_n", 0) + 1
@@ -985,6 +1005,7 @@ def photo_picker(key: str, note: str, max_side: int = logic.PHOTO_MAX_SIDE) -> b
     """
     n = st.session_state.get(f"{key}_n", 0)  # a new number makes a new, empty uploader
     with st.container(key=f"photo_pick_{key}"):
+        st.html(ANY_IMAGE_JS, unsafe_allow_javascript=True)
         preview = st.container()
         with st.container(horizontal=True, gap="small"):
             photo = st.file_uploader(
