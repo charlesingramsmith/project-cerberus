@@ -1102,8 +1102,10 @@ def photo_id_suggestions(photo: bytes):
             st.caption("Photo ID can't spot a dog in this photo. Pick the breed yourself.")
             return
         if not result.guesses:
-            st.caption("Photo ID isn't sure about this one. Pick the breed yourself.")
+            st.caption("Photo ID has no guess for this one. Pick the breed yourself.")
             return
+        if result.guesses[0].label == "Long shot":
+            st.caption("Photo ID isn't sure, so treat these as rough guesses.")
         for i, guess in enumerate(result.guesses):  # each with the breed's own photo
             chosen = guess.breed in (st.session_state.get("sighting_breed"),
                                      st.session_state.get("sighting_breed_2"))

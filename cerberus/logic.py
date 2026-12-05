@@ -251,9 +251,9 @@ def photo_path(user_id: str, photo_id: str) -> str:
 
 PHOTO_ID_SIZE = 224  # px: the model looks at a 224 x 224 square
 LIKELY = 0.7  # a guess this sure is "Very likely"
-POSSIBLE = 0.3  # ... this sure "Possible", below it "Long shot". A best guess below
-# POSSIBLE means "not sure": no suggestions, pick the breed yourself.
-MIN_DOG = 0.5  # how sure the model must be that there's a dog at all
+POSSIBLE = 0.3  # ... this sure "Possible", below it "Long shot". The best guess is always
+# shown, however weak, so a poor guess just gets the "Long shot" label.
+MIN_DOG = 0.25  # how sure the model must be that there's a dog at all
 MIN_SHOWN = 0.05  # guesses below this aren't worth showing
 
 
@@ -267,7 +267,7 @@ class BreedGuess:
 @dataclass(frozen=True)
 class PhotoGuesses:
     is_dog: bool  # False: the model can't see a dog in the photo
-    guesses: tuple[BreedGuess, ...]  # best first; empty if no dog or not sure
+    guesses: tuple[BreedGuess, ...]  # best first; empty only if no dog
 
 
 def load_photo_id_breeds(text: str) -> dict[int, str]:
@@ -294,10 +294,12 @@ def breed_guesses(probs, class_breeds: dict[int, str], top: int = 3) -> PhotoGue
         if breed:
             scores[breed] = scores.get(breed, 0.0) + float(probs[i]) / dog
     best = sorted(scores, key=scores.get, reverse=True)[:top]
-    if not best or scores[best[0]] < POSSIBLE:
+    if not best:
         return PhotoGuesses(True, ())
+    # the best guess always shows; the runners-up only if they're worth a look
     return PhotoGuesses(True, tuple(BreedGuess(b, scores[b], confidence_label(scores[b]))
-                                    for b in best if scores[b] >= MIN_SHOWN))
+                                    for n, b in enumerate(best)
+                                    if n == 0 or scores[b] >= MIN_SHOWN))
 
 
 def photo_id_pixels(data: bytes, size: int = PHOTO_ID_SIZE):
