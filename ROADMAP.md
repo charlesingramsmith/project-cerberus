@@ -147,6 +147,7 @@ A **privacy policy and terms of use** are drafted in `legal/` (27 Nov 2026) and 
 
 ## Ideas (not yet committed to)
 
+- Own-domain email sender for Supabase auth emails (Resend on derlin.app, keeping the MX records). The default Supabase sender allows very few emails an hour, which broke a real sign-up on 5 Dec 2026 (rate limit, then stale confirmation links). Setting it up is a live Supabase auth change, so show Charlie first. It would also unlock password reset (next item).
 - Password reset by email. Built and removed in Nov 2026 (v0.11.0 to v0.13.1): Supabase only lets you edit the reset email template once custom SMTP is set up, and the owner chose not to set one up yet. The working version is in git (commit e30b98e): the email template links to `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`, and the app checks it with `verify_otp` and then asks for a new password. Bring it back once there's an email sender (for example a domain with Resend).
 - Mixed-breed / "unknown" sightings that can be identified later (part of **Dog identification**, a good fit for Photo ID). A first version was built and taken out again on 26 Nov 2026 (PR #25, reverted): "Not sure: help me identify it" and "Mixed breed" options on the post form (typed-in breeds came back separately as **Add your own breeds**), an Identify button in Profile, and an "Other dogs" section on the life list, with no schema change. Bring it back with `git revert` of the revert commit when it is time for dog ID.
 - Regional life lists.
