@@ -10,6 +10,8 @@ The templates use the app's own drawings, so the site and the app always match:
   {{app_url}}       the address of the app
 Styles live in site/style.css (edited by hand).
 
+It also writes the app's icon files, static/sketches/<name>.svg (see sketches.icon).
+
 Run from the repo root after changing a template, the legal text, the logo or an icon:
     python scripts/build_site.py
 GitHub Pages publishes the site/ folder (.github/workflows/pages.yml).
@@ -110,9 +112,16 @@ def build() -> dict[str, str]:
     return pages
 
 
+def app_icons() -> dict[str, str]:
+    """The app's icon files, keyed by their path inside the repo."""
+    return {f"{sketches.ICON_FOLDER}/{name}.svg": sketches.standalone(name) + "\n"
+            for name in sketches.SKETCHES}
+
+
 if __name__ == "__main__":
-    for path, page in build().items():
-        target = SITE / path
+    files = {**{f"site/{path}": page for path, page in build().items()}, **app_icons()}
+    for path, text in files.items():
+        target = ROOT / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(page, encoding="utf-8", newline="\n")
-        print(f"Wrote {target.relative_to(ROOT)}")
+        target.write_text(text, encoding="utf-8", newline="\n")
+        print(f"Wrote {path}")

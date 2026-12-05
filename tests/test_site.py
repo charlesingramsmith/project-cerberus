@@ -20,6 +20,15 @@ def test_pages_are_built_from_their_templates(path):
     assert (ROOT / "site" / path).read_text(encoding="utf-8") == PAGES[path]
 
 
+def test_app_icon_files_are_up_to_date():
+    # If this fails, run: python scripts/build_site.py
+    icons = build_site.app_icons()
+    folder = ROOT / "static" / "sketches"
+    assert sorted(p.name for p in folder.glob("*.svg")) == sorted(Path(p).name for p in icons)
+    for path, text in icons.items():
+        assert (ROOT / path).read_text(encoding="utf-8") == text
+
+
 def test_open_the_app_buttons_go_to_the_live_app():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert build_site.APP_URL in readme

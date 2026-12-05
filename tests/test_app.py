@@ -96,19 +96,27 @@ def badge_cards(at: AppTest) -> str:
     return next(m.value for m in at.markdown if "cerb-badges" in m.value)
 
 
+def not_dog_of_the_day(*breeds: str) -> str:
+    """The first of these breeds that isn't today's Dog of the day (which shows on
+    Spotted! and earns a Daily badge, so it would change what a test sees)."""
+    listed = set(logic.load_breeds()["breed"])
+    today = logic.breed_of_the_day(dt.date.today(), listed)
+    return next(b for b in breeds if b != today)
+
+
 def test_first_lifer_earns_a_badge(at):
     sign_up(at)
     assert "Badges (0/41)" in [h.value for h in at.subheader]
     assert "Next up</div><b>First lifer</b>" in "".join(m.value for m in at.markdown)
     assert any("Next badge" in c.value and "First lifer" in c.value for c in at.caption)
 
-    log_breed(at, "Beagle")
+    log_breed(at, not_dog_of_the_day("Beagle", "Pug"))
     assert "Badge earned: **First lifer**" in at.success[1].value
-    assert "Badges (1/39)" in [h.value for h in at.subheader]
+    assert "Badges (1/41)" in [h.value for h in at.subheader]
     assert "Earned" in badge_cards(at)
     assert any("Puppy steps" in c.value and "4 more lifers" in c.value for c in at.caption)
 
-    log_breed(at, "Pug")  # a second lifer: no new badge to celebrate
+    log_breed(at, not_dog_of_the_day("Boxer", "Pug"))  # a second lifer: no new badge
     assert len(at.success) == 1
 
 
@@ -145,7 +153,7 @@ def test_life_list_search(at):
     assert not at.exception
     rows = "".join(m.value for m in at.markdown)
     assert "Golden Retriever" in rows
-    assert "Beagle" not in rows
+    assert not_dog_of_the_day("Beagle", "Pug") not in rows  # (Dog of the day shows on Spotted!)
 
 
 def test_life_list_rows_open_a_breed_profile(at):
@@ -433,10 +441,26 @@ def test_settings_shows_the_version_and_latest_update(at):
     assert "Earlier updates" in [e.label for e in at.expander]
 
 
+def test_earlier_updates_show_the_latest_and_older_on_request(at):
+    from cerberus import logic
+
+    sign_up(at)
+    releases = logic.parse_changelog(logic.CHANGELOG_MD.read_text(encoding="utf-8"))
+    titles = lambda: "".join(m.value for m in at.markdown)  # noqa: E731
+    assert f"Version {releases[1].version}:" not in titles()  # not built until Settings opens
+    open_tab(at, "Settings")
+    assert f"Version {releases[1].version}:" in titles()
+    assert f"Version {releases[-1].version}:" not in titles()
+    at.toggle(key="older_updates").set_value(True).run()
+    assert f"Version {releases[-1].version}:" in titles()
+
+
 def test_coming_next_lists_roadmap_features_with_a_plus_one_each(at):
     from cerberus import logic
 
     sign_up(at)
+    assert vote_buttons(at) == []  # votes are only fetched while Settings is open
+    open_tab(at, "Settings")
     upcoming = logic.upcoming_features(logic.ROADMAP_MD.read_text(encoding="utf-8"))
     assert [b.key for b in vote_buttons(at)] == [f"vote_{i.key}" for i in upcoming]
     assert all(b.label == "+1 · 0" for b in vote_buttons(at))
@@ -444,6 +468,7 @@ def test_coming_next_lists_roadmap_features_with_a_plus_one_each(at):
 
 def test_plus_one_toggles_on_and_off(at):
     sign_up(at)
+    open_tab(at, "Settings")
     key = vote_buttons(at)[0].key
     at.button(key=key).click().run()
     assert not at.exception
@@ -928,7 +953,7 @@ def test_a_typed_in_breed_is_logged_as_unverified_and_shared_for_review(at, typi
 def test_listed_breeds_say_they_are_verified(at):
     sign_up(at)
     life = "".join(m.value for m in at.markdown)
-    assert "</svg> Verified breed" in life  # a sketched tick, then the label
+    assert 'sk-check" aria-hidden="true"></span> Verified breed' in life  # a sketched tick, then the label
 
 
 def log_cross(at: AppTest, first: str, second: str) -> AppTest:
