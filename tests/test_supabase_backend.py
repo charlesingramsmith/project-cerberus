@@ -715,3 +715,18 @@ def test_community_stats_are_none_if_not_set_up():
         raise RuntimeError("relation does not exist")
     backend.client.table = missing
     assert backend.community_stats() is None
+
+
+def test_friendly_auth_messages():
+    from cerberus.backends import friendly_auth_message
+
+    class Err(Exception):
+        def __init__(self, message, code=""):
+            super().__init__(message)
+            self.message, self.code = message, code
+
+    rate = friendly_auth_message(Err("For security purposes, you can only request this after 7 seconds.",
+                                     "over_email_send_rate_limit"))
+    assert "wait a minute" in rate and "newest" in rate
+    assert "isn't confirmed" in friendly_auth_message(Err("Email not confirmed", "email_not_confirmed"))
+    assert friendly_auth_message(Err("Invalid login credentials")) == "Invalid login credentials"
