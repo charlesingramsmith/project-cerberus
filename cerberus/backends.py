@@ -257,6 +257,23 @@ def validate_sign_up(email: str, password: str, username: str) -> tuple[str, str
     return email, username
 
 
+def friendly_auth_message(err: Exception) -> str:
+    """Turn Supabase's blunt sign-in/sign-up errors into something kind and useful."""
+    text = getattr(err, "message", None) or str(err)
+    code = str(getattr(err, "code", "") or "")
+    lowered = text.lower()
+    if code == "over_email_send_rate_limit" or "only request this after" in lowered \
+            or "rate limit" in lowered:
+        return ("We've already sent you a confirmation email, so please wait a minute "
+                "before asking for another. Check your inbox (and spam or junk), and use "
+                "the newest email: older links stop working.")
+    if code == "email_not_confirmed" or "email not confirmed" in lowered:
+        return ("This email isn't confirmed yet. Open the confirmation email we sent "
+                "(check spam or junk too) and tap its link, then sign in here. If you "
+                "asked for more than one email, only the newest link works.")
+    return text
+
+
 def _checked_birth_year(year) -> int:
     """logic.clean_birth_year, with its message as an AuthError (as sign-up shows those)."""
     try:
@@ -374,7 +391,7 @@ class SupabaseBackend:
                 "options": {"data": data},
             })
         except Exception as err:  # supabase raises several error types; show its message
-            raise AuthError(getattr(err, "message", str(err))) from err
+            raise AuthError(friendly_auth_message(err)) from err
         if res.session is None:
             return None  # Supabase sent a confirmation email
         self._user = self._keep(res.user)
@@ -386,7 +403,7 @@ class SupabaseBackend:
                 {"email": email.strip().lower(), "password": password}
             )
         except Exception as err:
-            raise AuthError(getattr(err, "message", str(err))) from err
+            raise AuthError(friendly_auth_message(err)) from err
         self._user = self._keep(res.user)
         return self._user
 

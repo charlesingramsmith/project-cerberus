@@ -820,8 +820,12 @@ def auth_screen():
                         st.error(str(err))
                     else:
                         if user is None:
-                            st.success("Nearly there! Check your inbox for a confirmation "
-                                       "link, then come back and sign in.")
+                            st.success("Nearly there! We've emailed you a confirmation link. "
+                                       "Open it, then come back and sign in. It can "
+                                       "take a minute or two, so check your spam or "
+                                       "junk folder too, and please don't sign up "
+                                       "again: a new email makes the old link stop "
+                                       "working.")
                         else:
                             st.session_state.user = user
                             st.session_state.remember = remember
