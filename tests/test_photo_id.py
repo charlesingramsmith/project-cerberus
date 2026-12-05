@@ -50,14 +50,15 @@ def test_at_most_three_guesses_and_tiny_ones_are_left_out():
 
 
 def test_no_dog_in_the_photo_means_no_guesses():
-    result = logic.breed_guesses(probs(c10=0.3), CLASSES)
+    result = logic.breed_guesses(probs(c10=0.2), CLASSES)
     assert not result.is_dog and result.guesses == ()
 
 
-def test_a_weak_best_guess_means_not_sure():
-    # Mostly a breed we don't list (class 14): it's a dog, but no confident suggestion.
+def test_a_weak_best_guess_is_still_shown_as_a_long_shot():
+    # Mostly a breed we don't list (class 14): it's a dog, so we still give our best guess.
     result = logic.breed_guesses(probs(c14=0.7, c10=0.1), CLASSES)
-    assert result.is_dog and result.guesses == ()
+    assert result.is_dog
+    assert [(g.breed, g.label) for g in result.guesses] == [("Beagle", "Long shot")]
 
 
 @pytest.mark.parametrize("score, label", [
