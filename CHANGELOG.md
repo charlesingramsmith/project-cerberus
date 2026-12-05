@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.45.0 - 2026-12-05 - 24 more UK breeds
+- 24 breeds common in the UK are now on the life list, from Greyhound, Lurcher and Jack Russell Terrier to Patterdale Terrier, Bearded Collie, Pointer and American Bully. That makes 165 breeds to find.
+- Each has a short intro, origin, temperament and a fun fact. Their photos are on the way, so for now they show a sketched dog.
+- Two new Lifer badges (150 and 160 breeds), and the last Lifer and Purebred badges now ask for all 165. Photo ID can't recognise the new breeds yet, but you can pick them yourself.
+
 ## 0.44.0 - 2026-12-05 - More photo types
 - Photos from iPhones (HEIC) and in AVIF, GIF, WebP and BMP now work when you add a photo, with the date and place still filled in where the photo has them.
 - If a file isn't a photo we can read, Derlin now says the image type isn't supported instead of doing nothing.

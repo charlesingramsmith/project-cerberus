@@ -11,7 +11,7 @@ from cerberus import logic, sketches
 
 def test_breeds_load_top_100_in_rank_order_then_the_rest_a_to_z():
     breeds = logic.load_breeds()
-    assert len(breeds) == 141
+    assert len(breeds) == 165
     assert breeds["breed"].is_unique
     assert breeds.iloc[0]["breed"] == "French Bulldog"
     assert list(breeds["rank"][:100]) == list(range(1, 101))
@@ -25,7 +25,11 @@ def test_every_breed_has_a_complete_profile_with_a_credited_photo():
     profiles = logic.load_breed_profiles()
     assert set(profiles) == breeds  # no missing breeds, and no typos in breed names
     for profile in profiles.values():
-        for field in ("origin", "temperament", "intro", "fun_fact", "credit", "licence"):
+        for field in ("origin", "temperament", "intro", "fun_fact"):
+            assert getattr(profile, field).strip(), f"{profile.breed} has no {field}"
+        if profile.breed in logic.BREEDS_AWAITING_PHOTO:
+            continue  # photo still to come (see BREEDS_AWAITING_PHOTO)
+        for field in ("credit", "licence"):
             assert getattr(profile, field).strip(), f"{profile.breed} has no {field}"
         assert profile.image_url.startswith("https://") and "wikimedia.org" in profile.image_url
         assert profile.source.startswith("https://commons.wikimedia.org/wiki/File:")
@@ -46,8 +50,11 @@ def test_breed_profiles_still_load_without_a_photo(tmp_path):
 def test_every_breed_has_a_face_crop_inside_the_photo():
     profiles = logic.load_breed_profiles()
     with open(logic.BREED_FACES_CSV, encoding="utf-8") as f:
-        assert len(f.readlines()) == 142  # header + one row per breed, no extra names
+        # header + one row per breed (bar those awaiting a photo), no extra names
+        assert len(f.readlines()) == 1 + len(profiles) - len(logic.BREEDS_AWAITING_PHOTO)
     for profile in profiles.values():
+        if profile.breed in logic.BREEDS_AWAITING_PHOTO:
+            continue
         assert profile.zoom is not None, f"{profile.breed} has no face crop"
         assert 0 <= profile.face_x <= 100 and 0 <= profile.face_y <= 100, profile.breed
         assert profile.zoom >= 100, profile.breed  # the photo always fills the picture
@@ -75,7 +82,7 @@ def test_face_photo_gives_a_sharp_enough_copy_and_its_crop(tmp_path):
 
 def test_empty_sightings_give_an_empty_life_list():
     life = logic.life_list(logic.load_breeds(), logic.sightings_frame([]))
-    assert len(life) == 141
+    assert len(life) == 165
     assert (life["times_seen"] == 0).all()
 
 
@@ -109,9 +116,9 @@ def _sample_life():
 
 def test_filter_life_list_by_collected_or_missing():
     life = _sample_life()
-    assert len(logic.filter_life_list(life, "All")) == 141
+    assert len(logic.filter_life_list(life, "All")) == 165
     assert set(logic.filter_life_list(life, "Collected")["breed"]) == {"Beagle", "Pug"}
-    assert len(logic.filter_life_list(life, "Still to find")) == 139
+    assert len(logic.filter_life_list(life, "Still to find")) == 163
 
 
 def test_filter_life_list_search_is_case_insensitive_and_literal():
@@ -332,7 +339,7 @@ def sightings_of(*rows: tuple[str, str]):
 
 def test_no_sightings_means_no_badges():
     progress = logic.badge_progress(sightings_of())
-    assert [p.badge.goal for p in progress] == [1, *range(5, 101, 5), 110, 120, 130, 140, 141]
+    assert [p.badge.goal for p in progress] == [1, *range(5, 101, 5), 110, 120, 130, 140, 150, 160, 165]
     assert not any(p.earned for p in progress)
     assert logic.next_badge(progress).badge.name == "First lifer"
     assert logic.next_badge(progress).to_go == 1
@@ -377,6 +384,12 @@ def test_badges_have_unique_keys_and_rising_goals():
     assert logic.BADGES[0].description == "Spot your first lifer"
     assert logic.BADGES[1].description == "Spot 5 lifers"
     assert logic.PUREBRED_BADGES[0].description == "Spot 10 different purebreds"
+
+
+def test_breeds_awaiting_a_photo_are_real_breeds_without_one():
+    profiles = logic.load_breed_profiles()
+    for name in logic.BREEDS_AWAITING_PHOTO:
+        assert name in profiles and not profiles[name].image_url, name
 
 
 def test_last_purebred_badge_is_for_every_verified_breed():
