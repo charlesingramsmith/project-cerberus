@@ -20,11 +20,10 @@ create index if not exists sightings_user_breed_idx on public.sightings (user_id
 -- Row level security: signed-in users can only see and change their own sightings.
 alter table public.sightings enable row level security;
 
+-- Reading (your own sightings, and shared ones) is one policy, "Members can read shared
+-- sightings", further down: it needs the profiles table. It replaced this older one, as
+-- two read policies made Postgres check both for every row.
 drop policy if exists "Users can read their own sightings" on public.sightings;
-create policy "Users can read their own sightings"
-    on public.sightings for select
-    to authenticated
-    using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can add their own sightings" on public.sightings;
 create policy "Users can add their own sightings"
@@ -93,13 +92,13 @@ create policy "Users can update their own profile"
     using ((select auth.uid()) = user_id)
     with check ((select auth.uid()) = user_id);
 
--- The Social feed: members can also read the sightings of anyone who shares them.
--- (Together with "read their own" above; nobody can change anyone else's sightings.)
+-- Who can read a sighting: its owner, and (for the Social feed) every member if its owner
+-- shares. Nobody can change anyone else's sightings (the policies above).
 drop policy if exists "Members can read shared sightings" on public.sightings;
 create policy "Members can read shared sightings"
     on public.sightings for select
     to authenticated
-    using (exists (
+    using ((select auth.uid()) = user_id or exists (
         select 1 from public.profiles p
         where p.user_id = sightings.user_id and p.share_sightings
     ));
@@ -624,3 +623,15 @@ $$;
 revoke execute on function public.load_stats(jsonb, jsonb, integer, integer)
     from public, anon, authenticated;
 grant execute on function public.load_stats(jsonb, jsonb, integer, integer) to service_role;
+
+
+-- Indexes on linking columns that had none (Supabase's performance advisor, Dec 2026).
+-- They keep deleting an account, a dog, a post or a comment quick as the tables grow,
+-- because Postgres can find the rows that point at it without reading the whole table.
+create index if not exists blocks_blocked_idx on public.blocks (blocked_id);
+create index if not exists feature_suggestions_user_idx on public.feature_suggestions (user_id);
+create index if not exists post_comments_user_idx on public.post_comments (user_id);
+create index if not exists reports_sighting_idx on public.reports (sighting_id);
+create index if not exists reports_dog_idx on public.reports (dog_id);
+create index if not exists reports_comment_idx on public.reports (comment_id);
+create index if not exists user_breeds_added_by_idx on public.user_breeds (added_by);

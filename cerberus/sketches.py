@@ -472,12 +472,41 @@ def svg(name: str, css: str = "sketch") -> str:
             f"{_strokes(name)}</svg>")
 
 
+def standalone(name: str) -> str:
+    """A standalone black copy (an .svg file of its own). It says it's 96px so browsers
+    never draw it small and stretch it up."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" '
+            f'viewBox="0 0 24 24" fill="none" '
+            f'stroke="black" stroke-linecap="round" stroke-linejoin="round" color="black">'
+            f"{_strokes(name)}</svg>")
+
+
 def data_uri(name: str) -> str:
-    """A standalone black copy as a base64 data URI, for CSS `mask-image` (base64, so the
-    stylesheet has no "<" in it: st.html drops a stylesheet that does). It says it's 96px
-    so browsers never draw it small and stretch it up."""
-    picture = (f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" '
-               f'viewBox="0 0 24 24" fill="none" '
-               f'stroke="black" stroke-linecap="round" stroke-linejoin="round" color="black">'
-               f"{_strokes(name)}</svg>")
-    return "data:image/svg+xml;base64," + base64.b64encode(picture.encode()).decode()
+    """The standalone copy as a base64 data URI, for CSS `mask-image` (base64, so the
+    stylesheet has no "<" in it: st.html drops a stylesheet that does)."""
+    return "data:image/svg+xml;base64," + base64.b64encode(standalone(name).encode()).decode()
+
+
+# The app draws most icons from small files instead of pasting each drawing into the page
+# (it showed about 430 of them, 360 KB, re-sent on every tap). scripts/build_site.py writes
+# them to static/sketches/, which Streamlit serves at app/static/ (server.enableStaticServing)
+# and the browser keeps. icon_css() points one CSS class per icon at its file.
+ICON_FOLDER = "static/sketches"
+
+
+def icon(name: str, css: str = "sketch") -> str:
+    """A sketch for the app's own HTML, drawn by CSS from its file: the colour of the text
+    around it, 1.2em square unless the class `css` says otherwise (see MOBILE_CSS)."""
+    if name not in SKETCHES:
+        raise KeyError(name)
+    return f'<span class="{css} sk-{name}" aria-hidden="true"></span>'
+
+
+def icon_css() -> str:
+    """The CSS that draws icon(): each class masks the text colour with its icon's file.
+    The address is relative, so it also works under Streamlit Cloud's /~/+/ path."""
+    files = "\n".join(f'.sk-{name} {{ --sketch: url("app/{ICON_FOLDER}/{name}.svg"); }}'
+                       for name in SKETCHES)
+    return (f"span.sketch {{ background-color: currentColor; "
+            f"-webkit-mask: var(--sketch) center / contain no-repeat; "
+            f"mask: var(--sketch) center / contain no-repeat; }}\n{files}")

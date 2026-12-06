@@ -758,3 +758,24 @@ def test_community_stats_count_only_shared_sightings(backend):
     found = backend.community_stats()
     assert found["breed_days"] == [{"day": "2026-11-30", "breed": "Beagle", "sightings": 1}]
     assert found["run"]["sightings"] == 1 and found["run"]["members"] == 1
+
+
+# --- Remembering reads between taps (same rules as SupabaseBackend) -------------------
+
+def test_reads_are_remembered_and_copied(backend):
+    backend.sign_up("a@b.com", "longenough", "charlie")
+    first = backend.list_sightings()
+    first.append({"breed": "changed by the app"})  # the app can't change what's remembered
+    assert backend.list_sightings() == []
+    backend._sightings.append({"id": 99, "user_id": "someone-else"})  # not through a method
+    assert backend.list_sightings() == []  # still the remembered answer
+
+
+def test_any_change_forgets_what_was_remembered(backend):
+    backend.sign_up("a@b.com", "longenough", "charlie")
+    assert backend.list_sightings() == []
+    backend.add_sighting("Pug", date(2026, 12, 5))
+    assert [s["breed"] for s in backend.list_sightings()] == ["Pug"]
+    backend.sign_out()
+    with pytest.raises(AuthError):  # signing out forgets too, so nothing leaks to the next person
+        backend.list_sightings()

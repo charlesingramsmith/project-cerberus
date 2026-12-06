@@ -68,7 +68,16 @@ A guided question flow ("help me identify": size, coat, ears) was considered and
 
 ## Now
 
-_Nothing in progress. Pick the next item from below._
+- [ ] **A faster app**: moving between tabs and tapping buttons should feel quicker.
+  - From the speed review of 5 Dec 2026 (owner's ask; full write-up: https://claude.ai/artifact/MNqbLSiQ6JiNG5ZUgoKMoF). Measured: every tap reruns the whole app, which asked Supabase ~10 questions one after another (~0.8 s; Social 17, ~1 s), built all five tabs (~104 KB sent per tap, ~900 KB of page, ~360 KB of it repeated inline icons). The database itself is tiny and fast.
+  - Quick wins, done 5 Dec 2026: websocket compression and static file serving (`.streamlit/config.toml`); both backends remember reads for 5 minutes and forget them on any change (`backends.remember_reads`); feature votes and older What's new cards only while Settings is open; icons drawn by CSS from `static/sketches/*.svg` (`sketches.icon`) instead of inline SVG; 7 indexes on linking columns and one sightings read policy instead of two (`schema.sql`, live once the owner runs it). Result in demo mode: per tab switch 423 → 137 messages, 104 → 55 KB before compression; page 895 → 442 KB.
+  - Still to do, longer pieces (in this order of value):
+    - **One trip for the Social feed** (1-2 days): a database function returning posts with usernames, tags, likes and comments in one call (8 calls today). Also fix badge-per-post: `social_feed` downloads every past sighting of everyone in the feed (`milestone_sightings`), which grows without limit. Still matters after a React Native rebuild.
+    - **Host the breed photos ourselves** (~1 day): small pre-cropped face pictures (WebP, ~3 KB) served by us or Supabase Storage instead of 140+ Wikimedia hotlinks; keep the credits. Still matters after React Native.
+    - **Only build the open tab** (~1 day): skip the other tabs' bodies (Spotted! stays always drawn, since Streamlit drops half-filled widgets that stop being drawn; app tests that read every tab need `open_tab`).
+    - **Rerun only what you touched** with `st.fragment` (1-2 days): likes, comments, Photo ID picks, dog pages.
+    - **Track speed** (half a day): log each run's time and Supabase call count, for before/after numbers (and the data story).
+    - **Bigger Render plan** (no code, Standard $25/mo, 1 CPU 2 GB): only if the rest isn't enough.
 
 ## Next
 
@@ -148,6 +157,9 @@ A **privacy policy and terms of use** are drafted in `legal/` (27 Nov 2026) and 
 
 ## Ideas (not yet committed to)
 
+- Turn on Supabase's **leaked password protection** (Auth settings; refuses passwords known from data leaks; may need the Pro plan). Flagged by the 5 Dec 2026 review.
+- Deploy at quiet times: every push to `main` restarts the server, so anyone halfway through a post loses it ("Keep me signed in" brings them back). Watch Render's memory graph as members grow (512 MB holds every session plus the Photo ID model).
+- Storage photo links change every hour, so phones re-download sighting photos; longer-lived links (or caching them per photo) would save data. Minor.
 - Own-domain email sender for Supabase auth emails (Resend on derlin.app, keeping the MX records). The default Supabase sender allows very few emails an hour, which broke a real sign-up on 5 Dec 2026 (rate limit, then stale confirmation links). Setting it up is a live Supabase auth change, so show Charlie first. It would also unlock password reset (next item).
 - **Photos and face crops for the 24 UK breeds added on 5 Dec 2026**: American Bulldog, American Bully, Bearded Collie, Bracco Italiano, Field Spaniel, German Spitz, Greyhound, Hungarian Wirehaired Vizsla, Italian Spinone, Jack Russell Terrier, Japanese Akita, Lancashire Heeler, Lurcher, Manchester Terrier, Miniature Bull Terrier, Parson Russell Terrier, Patterdale Terrier, Petit Basset Griffon Vendéen, Pointer, Skye Terrier, Smooth Fox Terrier, Spanish Water Dog, Tibetan Spaniel, Welsh Terrier. They are verified and playable but have no photo yet (Wikimedia isn't reachable from the cloud sandbox). On the PC: run `scripts/fetch_breed_photos.py` (looks up only breeds with no photo), then crop each face in `scripts/face_cropper.py` like the earlier breeds, then empty `logic.BREEDS_AWAITING_PHOTO`. Check each photo is a clear, correct picture (Lurcher and American Bully are not Wikipedia breeds with one clear photo, so may need a hand-picked file in the script's `PHOTO` dict).
 - Teach Photo ID the 24 UK breeds added on 5 Dec 2026 (it can't recognise them until the model is retrained; Greyhound and Lurcher look much like Whippet and Italian Greyhound, so check it doesn't make those worse).

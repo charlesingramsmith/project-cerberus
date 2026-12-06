@@ -1,5 +1,12 @@
 # App-wide Streamlit settings (safe to commit: no secrets here).
 
+[server]
+# Squeeze what's sent to the phone on each tap (the page's HTML shrinks about 9 times).
+enableWebsocketCompression = true
+# Serve the static/ folder at app/static/: the hand-drawn icon files (see sketches.icon),
+# which the browser downloads once and keeps, instead of every tap re-sending them.
+enableStaticServing = true
+
 [client]
 # Hide the developer toolbar ("Deploy", rerun menu) so the app looks like an app.
 toolbarMode = "minimal"
