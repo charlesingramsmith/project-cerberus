@@ -132,7 +132,7 @@ A guided question flow ("help me identify": size, coat, ears) was considered and
 2. **Buy the domain** (about £10 a year). A domain is the web address, like `ourname.app`. Buy it from a registrar such as Cloudflare, Porkbun or Namecheap, which are cheap and include privacy for your contact details. See **Our own web address**.
 3. **A free one-page website on the domain.** A simple landing page that says what the app is and has a button to open it. Free hosts such as GitHub Pages or Cloudflare Pages can serve it.
 4. **Move the app's hosting off Streamlit Cloud** (about £5-7 a month on Render or Railway) so the app itself runs on the domain. Meanwhile, "Add to Home Screen" in a phone's browser already gives an app-like icon as a stopgap. See **Launch a real app**.
-   - Done (27 Nov 2026): the app runs on Render's Starter plan ($7 a month, always on) at `app.derlin.app`, and the landing page on `derlin.app` links to it (setup: `docs/hosting.md`). Still to do: retire the old Streamlit Cloud address after a few weeks (then drop Streamlit from the privacy policy and remove `STREAMLIT_CLOUD_BADGE_CSS`).
+   - Done (27 Nov 2026): the app runs on Render's Starter plan ($7 a month, always on) at `app.derlin.app`, and the landing page on `derlin.app` links to it (setup: `docs/hosting.md`). The old Streamlit Cloud app was retired in Dec 2026 (privacy policy and badge CSS tidied).
 5. **A native app, last.** Rebuild the screens as a phone app (for example with React Native) on the same Supabase backend, so members' accounts and sightings carry over. Then publish to Google Play (about £20 once) and the App Store (about £80 a year).
 
 Done so far: the name is **Derlin** (27 Nov 2026), `derlin.app` is bought (Porkbun), and the landing page is built in `site/` (see `docs/landing-page.md`); it goes live once the DNS records are in.
@@ -143,7 +143,7 @@ A **privacy policy and terms of use** are drafted in `legal/` (27 Nov 2026) and 
   - Only the name people see changed (page title, sign-in screen, About, README, docs). The code package (`cerberus/`), the GitHub repo, the Supabase project and the Streamlit address keep "cerberus" until the hosting move.
   - Still to rename by hand: the app name on the Google sign-in consent screen (Google Cloud > Google Auth Platform > Branding) and any Supabase email templates that name the app.
   - Next: a wordmark for the name (the dachshund logo stays).
-- [x] **Our own web address (domain)**: `derlin.app`, bought 27 Nov 2026 at Porkbun (step 2 of the launch plan). The app itself moves there with **Launch a real app**; until then the landing page on it links to `project-cerberus.streamlit.app`.
+- [x] **Our own web address (domain)**: `derlin.app`, bought 27 Nov 2026 at Porkbun (step 2 of the launch plan). The app itself moves there with **Launch a real app**; until then the landing page on it linked to the old Streamlit address, and now links to `app.derlin.app`.
   - Streamlit Community Cloud can't use a custom domain, so a domain mostly pays off together with **Launch a real app** (new hosting). Until then it could redirect to the current address.
   - A domain also gives us an email sender (e.g. Resend or similar with SPF/DKIM records), which is what **password reset** was waiting for (see Ideas), and a `hello@` address for feedback.
   - After moving: add the new address to Supabase **Redirect URLs** and **Site URL**, and to the Google Cloud OAuth client.
@@ -153,7 +153,6 @@ A **privacy policy and terms of use** are drafted in `legal/` (27 Nov 2026) and 
   - Planning: decide on hosting (another Python host such as Render or Fly.io, or a rebuild in a web framework), what it costs per month, and how a deploy works without breaking "Keep me signed in" (saved tokens are tied to the site's address, so members sign in once more after a move). Name and domain should be done first (the visual refresh is done).
   - Store launch checklist: Apple Developer (yearly fee) and Google Play accounts, a privacy policy page (photos, location, sharing, done), store screenshots and description, an age rating, account deletion inside the app (done 27 Nov 2026: Settings > Account, `backend.delete_account`, `delete_my_account()` in `schema.sql`), blocking members (done 27 Nov 2026: `blocks` table, `backend.block_member`), and Sign in with Apple (built but hidden until an Apple Developer account exists: `docs/apple-sign-in.md`).
   - Keep the daily user-suggestions check going through launch, and add a way to report problems.
-  - **Fix the tab bar height when we move.** Today `MOBILE_CSS` in `app.py` lifts the bottom tab bar by 3rem on screens up to 840px wide so Streamlit Community Cloud's "Hosted with Streamlit" badge doesn't cover the last tabs. Off Community Cloud that badge is gone, so remove the lift (the `@media (max-width: 840px)` block) and the bar sits flush with the bottom again, keeping `env(safe-area-inset-bottom)` for phones with a home bar. Check it at 375px in light and dark.
 
 ## Ideas (not yet committed to)
 

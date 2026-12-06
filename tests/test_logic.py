@@ -769,7 +769,7 @@ def test_legal_pages_are_dated_and_give_a_contact(path):
 
 def test_privacy_policy_names_every_service_the_app_uses():
     text = logic.PRIVACY_MD.read_text(encoding="utf-8")
-    for service in ("Supabase", "Render", "Streamlit", "Google", "OpenStreetMap", "Wikimedia"):
+    for service in ("Supabase", "Render", "Google", "OpenStreetMap", "Wikimedia"):
         assert service in text
 
 
@@ -804,22 +804,6 @@ def test_supabase_settings_come_from_secrets_first_then_the_environment():
 def test_supabase_settings_leave_out_missing_or_blank_values():
     assert logic.supabase_settings({}, {}) == {}
     assert logic.supabase_settings({"url": " "}, {"SUPABASE_KEY": ""}) == {}
-
-
-@pytest.mark.parametrize("url, expected", [
-    ("https://project-cerberus.streamlit.app/", True),
-    ("https://project-cerberus.streamlit.app/~/+/?flow=1", True),
-    ("https://app.derlin.app/", False),
-    ("https://derlin.onrender.com/", False),
-    ("http://localhost:8501/", False),
-    ("https://streamlit.app.example.com/", False),
-    (None, False),
-    ("", False),
-])
-def test_on_streamlit_cloud(url, expected):
-    assert logic.on_streamlit_cloud(url) is expected
-
-
 # --- Age ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("year, under_18", [

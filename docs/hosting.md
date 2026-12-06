@@ -32,7 +32,7 @@ A "Blueprint" is Render's word for a settings file in the repo (`render.yaml`).
 1. In the Render dashboard click **New > Blueprint**.
 2. Pick the `project-cerberus` repository, branch `main`.
 3. Render shows one service called **derlin** and asks for two values. Copy them from
-   your `.streamlit/secrets.toml` on your PC (or Streamlit Cloud's **Secrets** box):
+   your `.streamlit/secrets.toml` on your PC :
    - `SUPABASE_URL`: the `url` line (`https://...supabase.co`).
    - `SUPABASE_KEY`: the `key` line. It must be the **publishable** key
      (`sb_publishable_...` or the old "anon" key), never the secret one.
@@ -82,13 +82,12 @@ Google sends people back through Supabase, so Supabase must trust the new addres
 Then Claude does the switch-over in one change:
 
 - the landing page button (and the README) point at `https://app.derlin.app`,
-- the privacy policy names Render instead of Streamlit as the host,
+- the privacy policy names Render instead of Streamlit as the host (the old Streamlit Cloud app has since been deleted),
 - a What's new entry tells members the new address.
 
 Members sign in once more at the new address (each web address keeps its own
 "Keep me signed in" and light/dark choice). Their sightings, badges and photos are all
-in Supabase, so nothing else changes. Leave the Streamlit Cloud app running for a few
-weeks so old links still work, then delete it at share.streamlit.io.
+in Supabase, so nothing else changes.
 
 ## Good to know
 

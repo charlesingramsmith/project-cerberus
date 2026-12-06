@@ -106,12 +106,6 @@ Run the tests with `pytest`.
 
 **Render (app.derlin.app):** `render.yaml` is a Render Blueprint: in Render choose **New > Blueprint**, pick this repo and give it `SUPABASE_URL` and `SUPABASE_KEY` (the publishable key). It runs on the $7/month Starter plan and redeploys when `main` changes. Full steps, DNS and Google sign-in: [docs/hosting.md](docs/hosting.md).
 
-**Streamlit Community Cloud** (the old address, kept running for a few weeks after the move):
-
-1. At [share.streamlit.io](https://share.streamlit.io), sign in with GitHub and create an app from this repo, with `app.py` as the main file.
-2. Under **Advanced settings > Secrets**, paste the contents of your `secrets.toml`.
-3. Back in Supabase, set **Site URL** to the deployed app's URL.
-
 ## Roadmap
 
 - [x] Manual sighting log and life list for the top 100 breeds

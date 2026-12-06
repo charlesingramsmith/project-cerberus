@@ -7,11 +7,14 @@ The app shows both, unchanged, in **Settings > Privacy and terms** and at the bo
 
 **These are a plain-English starting point written from what the app actually does, not legal advice.** Before a public launch (and before the app stores or Google's sign-in verification), have them checked, for example against the ICO's guidance for small organisations (ico.org.uk) or by a solicitor.
 
+## History
+
+- **6 Dec 2026**: removed Streamlit Community Cloud (the old address, now shut down) from the services list, the cookies line and the intro of the privacy policy.
+
 ## Keep them true
 
 Update them in the same change whenever the app starts collecting something new, shares it differently or uses a new service (and bump **Last updated**). In particular:
 
-- **Retiring the old Streamlit Cloud address**: remove Streamlit from the list of services and the cookies line.
 - **New third-party services** (analytics, email sending, a new AI model run elsewhere): add them to "Who else handles your information".
 - **Messaging or friends**: say who can see messages and how to report someone.
 - **Sign in with Apple, once it's switched on** (`APPLE_SIGN_IN`, see `docs/apple-sign-in.md`): add Apple to "Your account" (Apple shares your name and email, or a private relay address if you hide it) and to "Who else handles your information".

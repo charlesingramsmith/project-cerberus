@@ -21,8 +21,8 @@ You'll need your Supabase project's **callback URL**. It looks like
    - When it's ready, **Publish** the app so anyone can sign in, not only test users.
 3. **APIs & Services > Credentials > Create credentials > OAuth client ID**.
    - Application type: **Web application**.
-   - **Authorised JavaScript origins**: `https://app.derlin.app`,
-     `https://project-cerberus.streamlit.app` and `http://localhost:8501`.
+   - **Authorised JavaScript origins**: `https://app.derlin.app`
+     and `http://localhost:8501`.
    - **Authorised redirect URIs**: the Supabase callback URL from above, and nothing else.
      Google sends people to Supabase, and Supabase sends them on to the app.
 4. Copy the **Client ID** and **Client Secret**.
@@ -34,7 +34,6 @@ You'll need your Supabase project's **callback URL**. It looks like
 2. **Authentication > URL Configuration > Redirect URLs**: add both of these
    (the `**` lets the app add `?flow=...` to the end):
    - `https://app.derlin.app/**`
-   - `https://project-cerberus.streamlit.app/**`
    - `http://localhost:8501/**`
 
 The Client Secret lives only in Supabase. It never goes in the app or in `secrets.toml`.
@@ -51,7 +50,7 @@ it's the `SUPABASE_REDIRECT_URL` setting in `render.yaml`):
 
 ```toml
 [supabase]
-redirect_url = "https://project-cerberus.streamlit.app/"
+redirect_url = "https://app.derlin.app/"
 ```
 
 ## How it fits together
@@ -61,8 +60,8 @@ redirect_url = "https://project-cerberus.streamlit.app/"
 - If someone already has an email/password account and signs in with Google using
   the same (verified) email, Supabase links the two, so they keep their sightings.
 - On Render (app.derlin.app) there's no frame, so the button simply goes to Google.
-- Google won't show its sign-in page inside the frame that Streamlit Community Cloud
-  puts apps in, and that frame isn't allowed to send the whole tab elsewhere. A small
+- Google won't show its sign-in page inside a frame (Streamlit Community Cloud, the old
+  host, put apps in one), and that frame isn't allowed to send the whole tab elsewhere. A small
   script in `app.py` (`SAME_TAB_SIGN_IN_JS`) gets round this by asking the page around
   the frame to go to Google, so everything happens in one tab. If that ever stops
   working, the button falls back to opening Google in a new tab.

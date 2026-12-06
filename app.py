@@ -23,7 +23,7 @@ CERBERUS_DIR = Path(__file__).resolve().parent / "cerberus"
 def drop_stale_cerberus_modules() -> bool:
     """Forget old copies of the cerberus/ modules after a deploy changed their files.
 
-    Streamlit Community Cloud updates the files on a deploy, but the running server can
+    A host that updates the files on a deploy, but the running server can
     keep the cerberus modules it imported earlier. New app.py code then meets old helpers
     and crashes (e.g. "AttributeError: ... has no attribute 'my_profile'"). If any
     cerberus/*.py file is newer than the package import, drop the cached modules so the
@@ -431,25 +431,6 @@ button { min-height: 2.75rem; }
 """
 st.html(MOBILE_CSS)
 
-# Streamlit Community Cloud pins its own badge (46px tall, ~140px wide) to the
-# bottom-right corner, on top of the app, where the app can't move it. On narrow
-# screens it would cover the last tabs, so there the tabs are lifted above it: the
-# bar's background still reaches the bottom edge and the badge sits in that strip. On
-# wider screens the centred tabs stop short of the corner. Other hosts (Render, at
-# app.derlin.app) have no badge, so the lift is only added on Streamlit Cloud.
-STREAMLIT_CLOUD_BADGE_CSS = """
-<style>
-@media (max-width: 840px) {
-    [data-testid="stMainBlockContainer"] { padding-bottom: 9rem; }
-    .st-key-main_nav [role="tablist"] {
-        padding-bottom: calc(3rem + max(env(safe-area-inset-bottom), 1.1rem));
-    }
-}
-</style>
-"""
-if logic.on_streamlit_cloud(st.context.url):
-    st.html(STREAMLIT_CLOUD_BADGE_CSS)
-
 
 def sketch_css() -> str:
     """The hand-drawn icons that CSS draws: one per bottom tab, and the photo buttons.
@@ -507,7 +488,7 @@ DEMO_NOTICE = (
 
 def supabase_settings() -> dict[str, str]:
     """The Supabase url, key and optional redirect_url: from secrets.toml when it has a
-    [supabase] section (local runs, Streamlit Cloud), else from SUPABASE_* environment
+    [supabase] section (local runs), else from SUPABASE_* environment
     variables (Render). See logic.supabase_settings."""
     try:
         section = dict(st.secrets["supabase"])
@@ -619,7 +600,7 @@ def app_url() -> str:
 
 
 # When the Google button is clicked, go to Google in this same tab rather than opening a
-# second one. Streamlit Cloud's frame is not allowed to send the tab elsewhere, but the
+# second one. A host's frame may not be allowed to send the tab elsewhere, but the
 # page around it is on the same site, so we put a link on that page and click it there.
 # If the outer page can't be reached, nothing is cancelled and the button's own
 # open-in-a-new-tab behaviour takes over. Running locally or on Render there's no frame
