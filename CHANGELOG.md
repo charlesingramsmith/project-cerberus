@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.47.0 - 2026-12-07 - 26 more breeds
+- 26 more recognised breeds are on the life list, from Pharaoh Hound, Puli and Kooikerhondje to Neapolitan Mastiff, Beauceron and Hovawart. That makes 191 breeds to find.
+- Each has a short intro, origin, temperament and a fun fact. Their photos are on the way, so for now they show a sketched dog.
+- Four new Lifer badges (170, 180 and 190 breeds, plus one at 165), and the last Lifer and Purebred badges now ask for all 191. Photo ID can't recognise the new breeds yet, but you can pick them yourself.
+
 ## 0.46.1 - 2026-12-06 - Old address retired
 - The old project-cerberus.streamlit.app address has been shut down. Derlin now lives only at app.derlin.app, and the privacy policy no longer mentions the old host.
 
