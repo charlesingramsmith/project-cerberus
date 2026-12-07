@@ -1431,7 +1431,7 @@ if (!window.cerberusDotdJump) {
   document.addEventListener('click', (e) => {
     const card = e.target.closest && e.target.closest('.botw-card[data-breed]');
     if (!card) return;
-    const tab = [...document.querySelectorAll('button[role="tab"]')].find(
+    const tab = [...document.querySelectorAll('[data-testid="stTab"], [role="tab"]')].find(
       (b) => b.textContent.trim() === 'Life list');
     if (tab) tab.click();
     setTimeout(() => open(card.dataset.breed, 14), 200);

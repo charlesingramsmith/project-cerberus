@@ -6,6 +6,9 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.49.1 - 2026-12-07 - Dog of the day tap fixed
+- Tapping the Dog of the day now really jumps to the Life list and opens that breed's card.
+
 ## 0.49.0 - 2026-12-07 - Search as you type
 - The Life list search now filters breeds as you type, with no need to press Enter.
 - Tap the Dog of the day to jump to the Life list with that breed's card open.
