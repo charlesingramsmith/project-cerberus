@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.47.0 - 2026-12-07 - A faster Social feed
+- The Social feed now loads in one go instead of eight separate requests, so it opens faster.
+- Tapping Like updates straight away without reloading the whole page.
+- Fixed: dogs tagged in a post now show under it again.
+
 ## 0.46.1 - 2026-12-06 - Old address retired
 - The old project-cerberus.streamlit.app address has been shut down. Derlin now lives only at app.derlin.app, and the privacy policy no longer mentions the old host.
 

@@ -17,6 +17,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+RUN_STARTED = time.perf_counter()  # for the timing line at the end (Render's logs)
+
 CERBERUS_DIR = Path(__file__).resolve().parent / "cerberus"
 
 
@@ -2075,12 +2077,29 @@ def feed_post(post: dict, links: dict[str, str], tags: bool = True) -> str:
     )
 
 
-def toggle_like(post_id: int, liked: bool):
-    """The Like button was tapped: like the post, or take the like back."""
+def toggle_like(post_id: int, likers: list[str], liked: bool):
+    """The Like button was tapped: like the post, or take the like back. Only the button
+    redraws (like_button is a fragment), so it keeps the new likers in liked_now until the
+    next full run fetches the feed again."""
     try:
         backend.set_like(post_id, liked)
     except Exception:
         st.toast("Liking isn't available right now. Please try again later.")
+        return
+    others = [u for u in likers if u != user.id]
+    st.session_state.setdefault("liked_now", {})[post_id] = others + [user.id] if liked else others
+
+
+@st.fragment
+def like_button(post: dict):
+    """The Like button and its count (blocked members' likes aren't counted). A fragment,
+    so tapping it redraws just the button instead of rerunning the whole app."""
+    likers = st.session_state.get("liked_now", {}).get(post["id"], post.get("likers", []))
+    shown = [u for u in likers if u not in blocked]
+    liked = user.id in shown
+    st.button(f"{'Liked' if liked else 'Like'} · {len(shown)}" if shown
+              else "Like", key=f"like_{post['id']}", type="tertiary",
+              on_click=toggle_like, args=(post["id"], likers, not liked))
 
 
 def delete_comment(comment_id: int):
@@ -2095,14 +2114,10 @@ def reactions(post: dict):
     counted), and a Comments section with the comments you can see (not ones you've
     reported, nor blocked members'), a Report or block menu on other members' comments
     and a box to add one while you share your own sightings."""
-    likers = [u for u in post.get("likers", []) if u not in blocked]
-    liked = user.id in likers
     comments = logic.without_blocked(
         logic.without_reported(post.get("comments", []), reported["comment"]), blocked)
     with st.container(horizontal=True, vertical_alignment="center", key=f"postreact_{post['id']}"):
-        st.button(f"{'Liked' if liked else 'Like'} · {len(likers)}" if likers
-                  else "Like", key=f"like_{post['id']}", type="tertiary",
-                  on_click=toggle_like, args=(post["id"], not liked))
+        like_button(post)
     with st.expander(f"Comments ({len(comments)})" if comments else "Add a comment"):
         for c in comments:
             with st.container(key=f"comment_{c['id']}", gap=None):
@@ -2145,6 +2160,7 @@ def feed_view():
     """The Social feed: the latest shared sightings, with tags, likes and comments."""
     try:
         feed = backend.social_feed() if profiles_ready else None
+        st.session_state.pop("liked_now", None)  # the feed has the latest likes now
     except AuthError as err:
         end_session(str(err))
     except Exception:
@@ -2532,3 +2548,8 @@ if (st.session_state.get("dog_page") is not None and not st.session_state.get("s
     _dog = dogs_by_id.get(st.session_state.dog_page)
     st.dialog(f"@{_dog['username']}" if _dog else "Dog profile", width="large",
               on_dismiss=close_dog_page)(dog_page)()
+
+# How long this run took, in the server's logs (Render > Logs), to compare speed before and
+# after a change. Runs that stop early (sign-in screen, st.rerun) don't reach this line.
+print(f"[derlin] run {(time.perf_counter() - RUN_STARTED) * 1000:.0f} ms, "
+      f"tab {st.session_state.get('main_tab', NAV_TABS[0])}", flush=True)
