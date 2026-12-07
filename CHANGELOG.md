@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.48.0 - 2026-12-07 - A faster Social feed
+- The Social feed now loads in one go instead of eight separate requests, so it opens faster.
+- Tapping Like updates straight away without reloading the whole page.
+- Fixed: dogs tagged in a post now show under it again.
+
 ## 0.47.0 - 2026-12-07 - 26 more breeds
 - 26 more recognised breeds are on the life list, from Pharaoh Hound, Puli and Kooikerhondje to Neapolitan Mastiff, Beauceron and Hovawart. That makes 191 breeds to find.
 - Each has a short intro, origin, temperament and a fun fact. Their photos are on the way, so for now they show a sketched dog.

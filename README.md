@@ -128,7 +128,7 @@ Run the tests with `pytest`.
 - [x] Block a member, and delete your account in the app (both needed for the app stores)
 - [x] 📊 Community stats in Social, rebuilt every night by a small data pipeline
 - [x] 🎨 A new look: pencil-sketch dachshund logo, pistachio and plum colours, new fonts
-- [ ] ⚡ A faster app: quick wins done (remembered data, compression, lighter pages); a one-trip Social feed and self-hosted breed photos next
+- [ ] ⚡ A faster app: remembered data, compression, lighter pages, a one-trip Social feed and instant likes done; self-hosted breed photos next
 - [ ] 🔎 Dog identification: a wider project to identify dogs from photos, starting with Photo ID (done)
 - [ ] 🧠 Smarter Photo ID: our own model trained on all our breeds plus popular crosses like the Cockapoo
 - [ ] 🧠 Opt-in: share your confirmed photos to help train the model

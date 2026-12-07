@@ -635,3 +635,61 @@ create index if not exists reports_sighting_idx on public.reports (sighting_id);
 create index if not exists reports_dog_idx on public.reports (dog_id);
 create index if not exists reports_comment_idx on public.reports (comment_id);
 create index if not exists user_breeds_added_by_idx on public.user_breeds (added_by);
+
+
+-- The Social feed in one trip (the app used to make 8 separate requests per look).
+-- Returns {posts, profiles, tags, likes, comments, history} as JSON; the app puts them
+-- together (backends._assemble_feed). "security invoker" means it runs as the member
+-- asking, so every table's row-level security applies exactly as for separate queries:
+-- it can't show anyone anything they couldn't already read.
+-- history = the posters' earlier sightings, for which posts earned a badge.
+create or replace function public.social_feed_page(feed_limit integer default 50)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+    with posts as (
+        select s.id, s.user_id, s.breed, s.seen_on, s.location, s.dog_name, s.notes,
+               s.photo_path, s.created_at
+        from public.sightings s
+        order by s.created_at desc, s.id desc
+        limit least(greatest(feed_limit, 0), 200)
+    ),
+    comments as (
+        select c.id, c.sighting_id, c.user_id, c.body, c.created_at
+        from public.post_comments c
+        where c.sighting_id in (select id from posts)
+    )
+    select jsonb_build_object(
+        'posts', coalesce((select jsonb_agg(to_jsonb(p) order by p.created_at desc, p.id desc)
+                           from posts p), '[]'::jsonb),
+        'profiles', coalesce((select jsonb_agg(jsonb_build_object(
+                                  'user_id', pr.user_id, 'username', pr.username,
+                                  'avatar', pr.avatar, 'share_sightings', pr.share_sightings))
+                              from public.profiles pr
+                              where pr.user_id in (select user_id from posts
+                                                   union select user_id from comments)),
+                             '[]'::jsonb),
+        'tags', coalesce((select jsonb_agg(jsonb_build_object(
+                              'sighting_id', t.sighting_id, 'dog_id', t.dog_id)
+                              order by t.sighting_id, t.dog_id)
+                          from public.sighting_dogs t
+                          where t.sighting_id in (select id from posts)), '[]'::jsonb),
+        'likes', coalesce((select jsonb_agg(jsonb_build_object(
+                               'sighting_id', l.sighting_id, 'user_id', l.user_id))
+                           from public.post_likes l
+                           where l.sighting_id in (select id from posts)), '[]'::jsonb),
+        'comments', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at, c.id)
+                              from comments c), '[]'::jsonb),
+        'history', coalesce((select jsonb_agg(jsonb_build_object(
+                                 'id', s.id, 'user_id', s.user_id, 'breed', s.breed,
+                                 'seen_on', s.seen_on) order by s.seen_on, s.id)
+                             from public.sightings s
+                             where s.user_id in (select user_id from posts)), '[]'::jsonb)
+    );
+$$;
+
+revoke execute on function public.social_feed_page(integer) from public, anon;
+grant execute on function public.social_feed_page(integer) to authenticated;
