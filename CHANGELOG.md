@@ -6,6 +6,9 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.48.1 - 2026-12-07 - Photos for the new breeds
+- The 50 breeds added this week now have a photo and a face picture, instead of a sketched dog, on the life list, in breed profiles and in the lifer celebration.
+
 ## 0.48.0 - 2026-12-07 - A faster Social feed
 - The Social feed now loads in one go instead of eight separate requests, so it opens faster.
 - Tapping Like updates straight away without reloading the whole page.
