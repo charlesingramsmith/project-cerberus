@@ -48,11 +48,15 @@ ARTICLE = {
     "Pug": "Pug",
     "Russell Terrier": "Jack Russell Terrier",
     "Pointer": "English Pointer",
-    "Japanese Akita": "Akita Inu",
+    "Japanese Akita": "Akita (dog breed)",
     "Italian Spinone": "Spinone Italiano",
     "Hungarian Wirehaired Vizsla": "Wirehaired Vizsla",
-    "German Spitz": "German Spitz",
-    "Lurcher": "Lurcher",
+    "Belgian Tervuren": "Tervuren",
+    "Bolognese": "Bolognese dog",
+    "Harrier": "Harrier (dog)",
+    "Kooikerhondje": "Nederlandse Kooikerhondje",
+    "Pumi": "Pumi (dog)",
+    "Puli": "Puli dog",
     "Cocker Spaniel": "American Cocker Spaniel",
     "Miniature American Shepherd": "Miniature American Shepherd",
     "Chinese Shar-Pei": "Shar Pei",
@@ -76,6 +80,8 @@ PHOTO = {
     "Belgian Malinois": "Malinois Shepherd3.JPG",
     "Akita": "Akita female.png",
     "Belgian Sheepdog": "Belgian Groenendael portrait.jpg",
+    "Belgian Tervuren": "Belgian shepherd tervueren (7982308394).jpg",
+    "Japanese Akita": "Japanese Akita.jpg",
 }
 
 

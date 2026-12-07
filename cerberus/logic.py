@@ -30,23 +30,11 @@ SIGHTING_COLUMNS = ["id", "breed", "seen_on", "location", "dog_name", "notes", "
                     "dog_ids"]  # dog_ids: the dog profiles tagged in it
 
 
-# Verified breeds added on 5 and 7 Dec 2026 that still need a photo (scripts/fetch_breed_photos.py)
-# and a face crop (scripts/face_cropper.py), both run on the owner's PC because Wikimedia isn't
-# reachable from the cloud sandbox. They show without a photo until then. Delete each name
-# from here once its photo and crop are in data/; tests skip only these names.
-BREEDS_AWAITING_PHOTO = (
-    "American Bulldog", "American Bully", "American Foxhound", "Azawakh", "Bearded Collie",
-    "Beauceron", "Belgian Tervuren", "Boerboel", "Bolognese", "Bracco Italiano", "Canaan Dog",
-    "Cesky Terrier", "Dogo Argentino", "Eurasier", "Field Spaniel", "Finnish Lapphund",
-    "German Spitz", "Glen of Imaal Terrier", "Greyhound", "Harrier", "Hovawart",
-    "Hungarian Wirehaired Vizsla", "Icelandic Sheepdog", "Italian Spinone",
-    "Jack Russell Terrier", "Japanese Akita", "Japanese Spitz", "Kooikerhondje",
-    "Lancashire Heeler", "Large Munsterlander", "Lurcher", "Löwchen", "Manchester Terrier",
-    "Miniature Bull Terrier", "Neapolitan Mastiff", "Parson Russell Terrier",
-    "Patterdale Terrier", "Petit Basset Griffon Vendéen", "Pharaoh Hound", "Pointer",
-    "Presa Canario", "Puli", "Pumi", "Skye Terrier", "Sloughi", "Smooth Fox Terrier",
-    "Spanish Water Dog", "Swedish Vallhund", "Tibetan Spaniel", "Welsh Terrier",
-)
+# Verified breeds that still need a photo (scripts/fetch_breed_photos.py) and a face crop
+# (scripts/face_cropper.py). They show without a photo until then. Add a breed's name here
+# when verifying it before its photo and crop are ready, and delete it once they're in data/;
+# tests skip only these names.
+BREEDS_AWAITING_PHOTO: tuple[str, ...] = ()
 
 
 def load_breeds(csv_path: Path = BREEDS_CSV) -> pd.DataFrame:
