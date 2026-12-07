@@ -1,8 +1,8 @@
 # Privacy policy
 
-**Last updated: 1 December 2026**
+**Last updated: 6 December 2026**
 
-Derlin is a dog-spotting app: you log the dogs you see and build a life list of breeds. The app lives at app.derlin.app. Its old address, project-cerberus.streamlit.app, keeps working for a few weeks while everyone moves over.
+Derlin is a dog-spotting app: you log the dogs you see and build a life list of breeds. The app lives at app.derlin.app.
 
 This policy explains, in plain English, what information Derlin keeps about you, why, who else handles it, and what you can ask for. If anything here is unclear, email **hello@derlin.app**.
 
@@ -91,7 +91,7 @@ The app keeps two small things in your browser's storage (not cookies):
 - **"Keep me signed in"**: if ticked, a sign-in token is saved for up to 30 days so you don't have to sign in each time. Untick it on a shared computer, or sign out to remove it.
 - **Light or dark mode**, so the app remembers your choice.
 
-These are needed for the app to work the way you ask, so we don't ask for separate consent. We don't use advertising or tracking cookies. Streamlit Community Cloud, which still runs the old address, may set its own cookies needed to run that website (see below).
+These are needed for the app to work the way you ask, so we don't ask for separate consent. We don't use advertising or tracking cookies.
 
 ## Our legal reasons for using your information
 
@@ -110,7 +110,6 @@ Derlin uses a few services to run. They handle your information only to provide 
 
 - **Supabase**: our database, sign-in and photo storage. Holds your account, profile, sightings, dogs and photos, on servers in the EU (Paris, France).
 - **Render** (Render Services, Inc.): runs the app at app.derlin.app. Everything passes through it while you use the app, including photos as you add them. The app's server is in the EU (Frankfurt, Germany); the company is based in the United States.
-- **Streamlit Community Cloud** (run by Snowflake Inc.): runs the app at its old address, project-cerberus.streamlit.app, until that closes. Same as Render if you use that address. Based in the United States.
 - **GitHub** (GitHub, Inc., owned by Microsoft): runs the nightly job that works out the community stats. While it runs, it reads shared sightings' breed, date and "where" text, and members' birth years (to leave out under-18s), and keeps none of them afterwards. Based in the United States.
 - **Google**: "Continue with Google" sign-in (your sign-in details, if you use it) and the app's fonts (your browser's IP address when it loads them).
 - **OpenStreetMap Foundation** (Nominatim): turns a photo's rounded location into a place name. Gets the rounded coordinates only, sent from the app's server. Based in the United Kingdom.

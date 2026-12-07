@@ -6,6 +6,9 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.46.1 - 2026-12-06 - Old address retired
+- The old project-cerberus.streamlit.app address has been shut down. Derlin now lives only at app.derlin.app, and the privacy policy no longer mentions the old host.
+
 ## 0.46.0 - 2026-12-05 - A faster app
 - Moving between tabs and tapping buttons is quicker: Derlin now remembers your sightings, dogs and lists for a few minutes instead of fetching them again on every tap, and anything you change shows straight away.
 - Pages are much smaller to send to your phone, which helps most on mobile data.
