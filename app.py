@@ -383,6 +383,8 @@ button { min-height: 2.75rem; }
 [class*="st-key-like_"] button p { font-size: .85rem; }
 .botw-card { border: 1px dashed var(--plum); border-radius: .75rem; padding: .35rem .6rem;
     margin-bottom: .5rem; }
+.botw-card { cursor: pointer; }
+.botw-card .chev { margin-left: auto; color: var(--plum); font-size: 1.4rem; }
 .botw-card .label { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase;
     color: var(--plum); }
 /* A dog's page (dog_page): a big picture, then a gallery of its photos. Tapping a photo
@@ -973,6 +975,34 @@ if (!window.cerberusAnyImage) {
 """
 
 
+# Streamlit's text box only sends what you typed when you press Enter or tap away. This hides
+# the Life list rows that don't match while you type, in the browser alone: no rerun, so it
+# is instant. Enter still filters on the server as before (the same match, so they agree).
+LIVE_SEARCH_JS = """
+<script>
+if (!window.cerberusLiveSearch) {
+  window.cerberusLiveSearch = true;
+  const box = () => document.querySelector('.st-key-life_search input');
+  const apply = () => {
+    const input = box();
+    if (!input) return;
+    const words = input.value.trim().toLowerCase();
+    const scope = input.closest('[data-testid="stVerticalBlock"]');
+    if (!scope) return;
+    scope.querySelectorAll('details.cerb-breed').forEach((row) => {
+      const name = (row.querySelector('.name') || row).textContent.toLowerCase();
+      row.style.display = !words || name.includes(words) ? '' : 'none';
+    });
+  };
+  document.addEventListener('input', (e) => {
+    if (e.target.closest && e.target.closest('.st-key-life_search')) apply();
+  });
+  new MutationObserver(apply).observe(document.body, {childList: true, subtree: true});
+}
+</script>
+"""
+
+
 def clear_photo(key: str):
     """Empty a photo_picker (after saving, or when Remove is tapped)."""
     st.session_state[f"{key}_n"] = st.session_state.get(f"{key}_n", 0) + 1
@@ -1380,6 +1410,37 @@ def chosen_breed_html(breed: str, photo: bytes | None) -> str:
             f'<span class="sub">{sub}</span></span></div>')
 
 
+# Tapping the Dog of the day card jumps to the Life list tab and opens that breed's card. All
+# tabs are already on the page, so this only clicks the tab, then (as the page may redraw
+# after the tab switch) keeps looking for the breed's row for a couple of seconds.
+DOTD_JUMP_JS = """
+<script>
+if (!window.cerberusDotdJump) {
+  window.cerberusDotdJump = true;
+  const open = (breed, tries) => {
+    const row = [...document.querySelectorAll('details.cerb-breed')].find(
+      (d) => (d.querySelector('.name') || {}).textContent === breed);
+    if (row) {
+      row.style.display = '';
+      row.open = true;
+      row.scrollIntoView({block: 'center', behavior: 'smooth'});
+    } else if (tries > 0) {
+      setTimeout(() => open(breed, tries - 1), 150);
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const card = e.target.closest && e.target.closest('.botw-card[data-breed]');
+    if (!card) return;
+    const tab = [...document.querySelectorAll('button[role="tab"]')].find(
+      (b) => b.textContent.trim() === 'Life list');
+    if (tab) tab.click();
+    setTimeout(() => open(card.dataset.breed, 14), 200);
+  });
+}
+</script>
+"""
+
+
 def botw_html() -> str:
     """Spotted!'s "Dog of the day" card: today's featured breed with its photo, and
     whether you've spotted it yet today (see logic.breed_of_the_day)."""
@@ -1393,10 +1454,11 @@ def botw_html() -> str:
              else f'<span class="thumb icon">{sketches.icon("dog")}</span>')
     sub = (f'{sketches.icon("check")} You\'ve spotted it today' if len(mine)
            else "Spot one today to earn a Daily badge")
-    return (f'<div class="botw-card"><div class="label">Dog of the day</div>'
+    return (f'<div class="botw-card" data-breed="{html.escape(pick)}">'
+            f'<div class="label">Dog of the day</div>'
             f'<div class="cerb-row guess">{thumb}<span class="main">'
             f'<span class="name">{html.escape(pick)}</span><br>'
-            f'<span class="sub">{sub}</span></span></div></div>')
+            f'<span class="sub">{sub}</span></span><span class="chev">›</span></div></div>')
 
 
 with tab_spotted:
@@ -1438,6 +1500,7 @@ with tab_spotted:
     # (or the two breeds of a cross).
     with st.container(key="spot_step_1"):
         st.markdown(botw_html(), unsafe_allow_html=True)
+        st.html(DOTD_JUMP_JS, unsafe_allow_javascript=True)
         photo = photo_picker(
             "sighting_photo", "Shown with your sighting in Social if you share your "
             "sightings (Settings > Privacy). Saved smaller, without the location your phone "
@@ -1633,6 +1696,7 @@ with tab_life:
     )
     query = st.text_input("Search breeds", key="life_search", type="search",
                           placeholder="Search breeds", label_visibility="collapsed")
+    st.html(LIVE_SEARCH_JS, unsafe_allow_javascript=True)
     view = logic.filter_life_list(life, show, query)
     if view.empty:
         st.info("No breeds match.")

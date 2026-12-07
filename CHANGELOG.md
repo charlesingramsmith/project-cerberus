@@ -6,6 +6,10 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.49.0 - 2026-12-07 - Search as you type
+- The Life list search now filters breeds as you type, with no need to press Enter.
+- Tap the Dog of the day to jump to the Life list with that breed's card open.
+
 ## 0.48.1 - 2026-12-07 - Photos for the new breeds
 - The 50 breeds added this week now have a photo and a face picture, instead of a sketched dog, on the life list, in breed profiles and in the lifer celebration.
 
