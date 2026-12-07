@@ -103,41 +103,61 @@ rank,breed
 ,Afghan Hound
 ,American Bulldog
 ,American Bully
+,American Foxhound
 ,Appenzeller Sennenhund
 ,Australian Kelpie
 ,Australian Terrier
+,Azawakh
 ,Bearded Collie
+,Beauceron
 ,Bedlington Terrier
 ,Belgian Sheepdog
+,Belgian Tervuren
 ,Black and Tan Coonhound
 ,Bluetick Coonhound
+,Boerboel
+,Bolognese
 ,Bracco Italiano
 ,Briard
+,Canaan Dog
+,Cesky Terrier
 ,Clumber Spaniel
 ,Curly-Coated Retriever
 ,Dandie Dinmont Terrier
+,Dogo Argentino
 ,English Foxhound
 ,Entlebucher Mountain Dog
+,Eurasier
 ,Field Spaniel
+,Finnish Lapphund
 ,German Spitz
+,Glen of Imaal Terrier
 ,Gordon Setter
 ,Greyhound
+,Harrier
+,Hovawart
 ,Hungarian Wirehaired Vizsla
 ,Ibizan Hound
+,Icelandic Sheepdog
 ,Irish Terrier
 ,Irish Water Spaniel
 ,Italian Spinone
 ,Jack Russell Terrier
 ,Japanese Akita
 ,Japanese Chin
+,Japanese Spitz
 ,Kerry Blue Terrier
 ,Komondor
+,Kooikerhondje
 ,Kuvasz
 ,Lakeland Terrier
 ,Lancashire Heeler
+,Large Munsterlander
 ,Lurcher
+,Löwchen
 ,Manchester Terrier
 ,Miniature Bull Terrier
+,Neapolitan Mastiff
 ,Norfolk Terrier
 ,Norwegian Elkhound
 ,Norwich Terrier
@@ -145,7 +165,11 @@ rank,breed
 ,Parson Russell Terrier
 ,Patterdale Terrier
 ,Petit Basset Griffon Vendéen
+,Pharaoh Hound
 ,Pointer
+,Presa Canario
+,Puli
+,Pumi
 ,Redbone Coonhound
 ,Saluki
 ,Schipperke
@@ -153,9 +177,11 @@ rank,breed
 ,Sealyham Terrier
 ,Silky Terrier
 ,Skye Terrier
+,Sloughi
 ,Smooth Fox Terrier
 ,Spanish Water Dog
 ,Sussex Spaniel
+,Swedish Vallhund
 ,Tibetan Mastiff
 ,Tibetan Spaniel
 ,Tibetan Terrier
