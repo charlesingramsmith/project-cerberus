@@ -327,6 +327,28 @@ def _with_tags(rows: list[dict], tags: dict[int, list[int]]) -> list[dict]:
     return [{**r, "dog_ids": tags.get(r["id"], [])} for r in rows]
 
 
+def _assemble_feed(page: dict) -> list[dict]:
+    """Social feed posts (see Backend.social_feed) from a social_feed_page() answer:
+    {posts, profiles, tags, likes, comments, history}, each a list of rows."""
+    tags: dict[int, list[int]] = {}
+    for t in page.get("tags") or []:
+        tags.setdefault(t["sighting_id"], []).append(t["dog_id"])
+    profiles = {p["user_id"]: p for p in page.get("profiles") or []}
+    milestones = logic.milestone_sightings(page.get("history") or [], _listed_breeds())
+    feed = logic.social_feed(_with_tags(page.get("posts") or [], tags), profiles, milestones)
+    likers: dict[int, list[str]] = {}
+    for like in page.get("likes") or []:
+        likers.setdefault(like["sighting_id"], []).append(like["user_id"])
+    comments: dict[int, list[dict]] = {}
+    for c in page.get("comments") or []:
+        who = profiles.get(c["user_id"])
+        comments.setdefault(c["sighting_id"], []).append(
+            {**{k: c[k] for k in ("id", "user_id", "body", "created_at")},
+             "username": who["username"] if who else "A member"})
+    return [{**p, "likers": likers.get(p["id"], []), "comments": comments.get(p["id"], [])}
+            for p in feed]
+
+
 def _check_block(user: User, user_id: str) -> None:
     if not user_id:
         raise ValueError("Pick a member to block.")
@@ -353,11 +375,13 @@ REMEMBER_SECONDS = 5 * 60
 REMEMBERED = frozenset({"list_sightings", "my_profile", "list_user_breeds", "list_dogs",
                         "my_reports", "blocked_members", "feature_vote_counts",
                         "my_feature_votes"})
-# Reads that are fetched fresh each time and change nothing, so they keep what's
-# remembered. Every other public method counts as a change and forgets it all.
-JUST_READS = frozenset({"refresh_token", "photo_urls", "social_feed", "dog_sightings",
-                        "community_stats", "seen_version", "birth_year", "needs_birth_year",
-                        "start_oauth_sign_in"})
+# Methods that change nothing remembered, so they keep it: reads fetched fresh each time,
+# and changes to things no remembered read returns (likes, comments, suggestions). Every
+# other public method counts as a change and forgets it all.
+KEEPS_REMEMBERED = frozenset({
+    "refresh_token", "photo_urls", "social_feed", "dog_sightings", "community_stats",
+    "seen_version", "birth_year", "needs_birth_year", "start_oauth_sign_in",
+    "set_like", "add_comment", "delete_comment", "suggest_feature", "mark_version_seen"})
 
 
 def _remembered(method):
@@ -391,7 +415,7 @@ def remember_reads(cls):
             continue
         if name in REMEMBERED:
             setattr(cls, name, _remembered(method))
-        elif name not in JUST_READS:
+        elif name not in KEEPS_REMEMBERED:
             setattr(cls, name, _forgetting(method))
 
     def forget(self):
@@ -537,7 +561,7 @@ class SupabaseBackend:
         if not sighting_ids:
             return {}
         try:
-            rows = (self.client.table("sighting_dogs").select("sighting_id, dog_id, comment_id")
+            rows = (self.client.table("sighting_dogs").select("sighting_id, dog_id")
                     .in_("sighting_id", list(sighting_ids)).execute().data)
         except Exception:
             return {}
@@ -714,33 +738,6 @@ class SupabaseBackend:
         self._require_user()
         self.client.table("post_comments").delete().eq("id", comment_id).execute()
 
-    def _reactions(self, sighting_ids: list[int]) -> tuple[dict, dict]:
-        """({sighting id: [liker ids]}, {sighting id: [comments]}) for these posts. Both
-        are extras: if the tables can't be read, the posts just have none."""
-        likers: dict[int, list[str]] = {}
-        comments: dict[int, list[dict]] = {}
-        if not sighting_ids:
-            return likers, comments
-        try:
-            for r in (self.client.table("post_likes").select("sighting_id, user_id")
-                      .in_("sighting_id", sighting_ids).execute().data):
-                likers.setdefault(r["sighting_id"], []).append(r["user_id"])
-            rows = (self.client.table("post_comments")
-                    .select("id, sighting_id, user_id, body, created_at")
-                    .in_("sighting_id", sighting_ids)
-                    .order("created_at").order("id").execute().data)
-            names = {p["user_id"]: p["username"] for p in (
-                self.client.table("profiles").select("user_id, username")
-                .in_("user_id", sorted({r["user_id"] for r in rows})).execute().data)
-            } if rows else {}
-        except Exception:
-            return {}, {}
-        for r in rows:
-            comments.setdefault(r["sighting_id"], []).append(
-                {**{k: r[k] for k in ("id", "user_id", "body", "created_at")},
-                 "username": names.get(r["user_id"], "A member")})
-        return likers, comments
-
     def report(self, kind, item_id, reason):
         user = self._require_user()
         logic.check_report(kind, reason)
@@ -878,28 +875,57 @@ class SupabaseBackend:
 
     def social_feed(self, limit=FEED_LIMIT):
         self._require_user()
+        # One trip: the social_feed_page() database function (supabase/schema.sql) returns
+        # the posts with everything they need. It runs as you ("security invoker"), so it
+        # sees exactly what the separate queries below would. Until schema.sql has been
+        # run on the database, fall back to those queries (8 trips).
+        try:
+            page = self.client.rpc("social_feed_page", {"feed_limit": limit}).execute().data
+            if not isinstance(page, dict):
+                raise ValueError("unexpected social_feed_page answer")
+        except Exception:
+            page = self._feed_page(limit)
+        return _assemble_feed(page)
+
+    def _feed_page(self, limit: int) -> dict:
+        """What social_feed_page() returns, from separate queries."""
         # RLS returns your own sightings plus those of members who share.
-        rows = (self.client.table("sightings")
-                .select("id, user_id, breed, seen_on, location, dog_name, notes, photo_path, "
-                        "created_at")
-                # Newest post first: when it was posted, not the (maybe older) date seen.
-                .order("created_at", desc=True).order("id", desc=True).limit(limit)
-                .execute().data)
-        rows = _with_tags(rows, self._tags([r["id"] for r in rows]))
-        ids = sorted({r["user_id"] for r in rows})
+        posts = (self.client.table("sightings")
+                 .select("id, user_id, breed, seen_on, location, dog_name, notes, photo_path, "
+                         "created_at")
+                 # Newest post first: when it was posted, not the (maybe older) date seen.
+                 .order("created_at", desc=True).order("id", desc=True).limit(limit)
+                 .execute().data)
+        ids = [r["id"] for r in posts]
+        tags = [{"sighting_id": sid, "dog_id": dog}
+                for sid, dogs in self._tags(ids).items() for dog in dogs]
+        posters = sorted({r["user_id"] for r in posts})
         profiles = (self.client.table("profiles")
                     .select("user_id, username, avatar, share_sightings")
-                    .in_("user_id", ids).execute().data) if ids else []
+                    .in_("user_id", posters).execute().data) if posters else []
         # Which posts earned a badge needs each spotter's earlier sightings too (oldest
         # first, so if the server caps the rows it's the newest that are left off).
         history = (self.client.table("sightings").select("id, user_id, breed, seen_on")
-                   .in_("user_id", ids).order("seen_on").order("id")
-                   .execute().data) if ids else []
-        milestones = logic.milestone_sightings(history, _listed_breeds())
-        feed = logic.social_feed(rows, {p["user_id"]: p for p in profiles}, milestones)
-        likers, comments = self._reactions([p["id"] for p in feed])
-        return [{**p, "likers": likers.get(p["id"], []), "comments": comments.get(p["id"], [])}
-                for p in feed]
+                   .in_("user_id", posters).order("seen_on").order("id")
+                   .execute().data) if posters else []
+        likes, comments = [], []
+        if ids:
+            try:  # likes and comments are extras: if they can't be read, posts have none
+                likes = (self.client.table("post_likes").select("sighting_id, user_id")
+                         .in_("sighting_id", ids).execute().data)
+                comments = (self.client.table("post_comments")
+                            .select("id, sighting_id, user_id, body, created_at")
+                            .in_("sighting_id", ids)
+                            .order("created_at").order("id").execute().data)
+                commenters = sorted({c["user_id"] for c in comments} - set(posters))
+                if commenters:
+                    profiles += (self.client.table("profiles")
+                                 .select("user_id, username, avatar, share_sightings")
+                                 .in_("user_id", commenters).execute().data)
+            except Exception:
+                likes, comments = [], []
+        return {"posts": posts, "profiles": profiles, "tags": tags, "likes": likes,
+                "comments": comments, "history": history}
 
     def dog_sightings(self, dog_id):
         self._require_user()

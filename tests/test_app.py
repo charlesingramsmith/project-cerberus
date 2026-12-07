@@ -1315,8 +1315,13 @@ def test_social_posts_can_be_liked_and_commented_on(at):
     at.run()
     post_id = at.button[next(i for i, b in enumerate(at.button) if b.key.startswith("like_"))
                         ].key.split("_")[1]
-    click(at, "Like")
+    click(at, "Like")  # redraws just the button (a fragment)
     assert any(b.label == "Liked · 1" for b in at.button)
+    at.run()  # a full run fetches the feed again: the like was saved
+    assert any(b.label == "Liked · 1" for b in at.button)
+    click(at, "Liked · 1")
+    assert any(b.label == "Like" and b.key == f"like_{post_id}" for b in at.button)
+    click(at, "Like")
     at.text_input(key=f"commenttext_{post_id}").input("Lovely beagle")
     click(at, "Post comment")
     assert any("Lovely beagle" in m.value for m in at.markdown)

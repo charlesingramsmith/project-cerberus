@@ -770,3 +770,44 @@ def test_remembered_reads_expire(monkeypatch):
     assert backend.list_user_breeds() == ["Cavapoo"]
     clock[0] += 2  # another member's new breed shows within REMEMBER_SECONDS
     assert backend.list_user_breeds() == ["Lurcher Cross"]
+
+
+# --- Social feed in one trip ---------------------------------------------------------
+
+def test_social_feed_comes_in_one_trip_when_the_database_function_is_there():
+    page = {
+        "posts": [{"id": 2, "user_id": "uuid-9", "breed": "Pug", "seen_on": "2026-11-02",
+                   "created_at": "2026-11-02T10:00:00+00:00"},
+                  {"id": 1, "user_id": "uuid-1", "breed": "Beagle", "seen_on": "2026-11-01",
+                   "created_at": "2026-11-01T10:00:00+00:00"}],
+        "profiles": [{"user_id": "uuid-9", "username": "pat", "avatar": "Pug",
+                      "share_sightings": True},
+                     {"user_id": "uuid-1", "username": "charlie", "avatar": "Beagle",
+                      "share_sightings": True},
+                     {"user_id": "uuid-5", "username": "sam", "avatar": "",
+                      "share_sightings": True}],
+        "tags": [{"sighting_id": 2, "dog_id": 7}],
+        "likes": [{"sighting_id": 2, "user_id": "uuid-1"}],
+        "comments": [{"id": 4, "sighting_id": 2, "user_id": "uuid-5", "body": "Cute!",
+                      "created_at": "2026-11-02T11:00:00+00:00"}],
+        "history": [{"id": 1, "user_id": "uuid-1", "breed": "Beagle", "seen_on": "2026-11-01"},
+                    {"id": 2, "user_id": "uuid-9", "breed": "Pug", "seen_on": "2026-11-02"}],
+    }
+    backend, log = make_backend(rpc_data=page)
+    backend.sign_in("charlie@example.com", "correct-horse")
+    log.clear()
+    feed = backend.social_feed()
+    assert log[0] == ("rpc", ("social_feed_page", {"feed_limit": 50}), {})
+    assert not any(e[0] == "select" for e in log)  # no other queries
+    pug = feed[0]
+    assert [p["breed"] for p in feed] == ["Pug", "Beagle"]
+    assert pug["username"] == "pat" and pug["dog_ids"] == [7] and pug["likers"] == ["uuid-1"]
+    assert pug["comments"][0]["username"] == "sam" and pug["badges"] == ["first-lifer"]
+    assert feed[1]["dog_ids"] == [] and feed[1]["comments"] == []
+
+
+def test_tags_ask_only_for_columns_the_table_has():
+    backend, log = make_backend()
+    backend.sign_in("charlie@example.com", "correct-horse")
+    backend._tags([1])
+    assert ("select", ("sighting_id, dog_id",), {}) in log  # a missing column made it fail
