@@ -2,6 +2,7 @@
 import io
 
 import numpy as np
+import pandas as pd
 import pytest
 from PIL import Image
 
@@ -61,6 +62,29 @@ def test_a_weak_best_guess_is_still_shown_as_a_long_shot():
     assert [(g.breed, g.label) for g in result.guesses] == [("Beagle", "Long shot")]
 
 
+def test_the_breed_layer_mixes_with_the_imagenet_classes():
+    # ImageNet thinks Beagle; our layer is sure it's a Greyhound (which ImageNet doesn't know).
+    result = logic.breed_guesses(probs(c10=0.9), CLASSES, head=[0.9, 0.1],
+                                 head_breeds=["Greyhound", "Beagle"])
+    scores = {g.breed: g.score for g in result.guesses}
+    share = logic.IMAGENET_SHARE
+    assert list(scores) == ["Greyhound", "Beagle"]
+    assert scores["Greyhound"] == pytest.approx(0.9 * (1 - share))
+    assert scores["Beagle"] == pytest.approx(share + 0.1 * (1 - share))
+
+
+def test_the_breed_layer_cannot_overrule_no_dog():
+    result = logic.breed_guesses(probs(c10=0.2), CLASSES, head=[1.0], head_breeds=["Greyhound"])
+    assert not result.is_dog
+
+
+def test_a_weak_mixed_best_guess_is_still_a_long_shot():
+    head = [0.25, 0.25, 0.25, 0.25]
+    result = logic.breed_guesses(probs(c14=0.9), CLASSES, head=head,
+                                 head_breeds=["Greyhound", "Lurcher", "Whippet", "Saluki"])
+    assert result.is_dog and result.guesses[0].label == "Long shot"
+
+
 @pytest.mark.parametrize("score, label", [
     (0.95, "Very likely"), (0.7, "Very likely"), (0.5, "Possible"), (0.3, "Possible"),
     (0.1, "Long shot")])
@@ -76,6 +100,22 @@ def test_the_breed_list_maps_the_models_dog_classes_to_our_breed_names():
     assert named <= set(logic.load_breeds()["breed"])  # same spelling as breeds.csv
     assert len(named) == 114
     assert [i for i, b in class_breeds.items() if b == "Poodle"] == [265, 266, 267]
+
+
+def test_the_breed_layer_list_matches_the_training_list():
+    head = logic.load_photo_id_head(logic.PHOTO_ID_HEAD_CSV.read_text(encoding="utf-8"))
+    breeds = list(logic.load_breeds()["breed"])
+    assert len(head) == len(set(head)) and set(head) <= set(breeds)
+    training = pd.read_csv(logic.ROOT / "data" / "photo_id_training.csv",
+                           keep_default_na=False)
+    assert list(training["breed"]) == breeds  # every breed, same spelling and order
+    assert set(head) == set(training.loc[training["folders"] != "", "breed"])
+    assert {"Greyhound", "Dachshund", "Jack Russell Terrier"} <= set(head)
+
+
+def test_the_breed_layer_list_must_be_in_order():
+    with pytest.raises(ValueError):
+        logic.load_photo_id_head("index,breed\n1,Beagle\n0,Pug\n")
 
 
 def test_photos_become_a_square_for_the_model():
@@ -98,6 +138,13 @@ def test_the_model_gives_a_score_for_each_of_its_classes(model):
     p = model.probabilities(image_bytes())
     assert p.shape == (1000,)
     assert p.sum() == pytest.approx(1, abs=1e-3)
+
+
+def test_the_model_scores_every_breed_in_its_layer(model):
+    imagenet, head = model.scores(image_bytes())
+    assert imagenet.shape == (1000,) and head.shape == (len(model.head_breeds),)
+    assert head.sum() == pytest.approx(1, abs=1e-3)
+    assert len(model.known_breeds) == 181  # of our 191 breeds
 
 
 def test_a_plain_colour_is_not_a_dog(model):
