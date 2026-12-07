@@ -11,7 +11,7 @@ from cerberus import logic, sketches
 
 def test_breeds_load_top_100_in_rank_order_then_the_rest_a_to_z():
     breeds = logic.load_breeds()
-    assert len(breeds) == 165
+    assert len(breeds) == 191
     assert breeds["breed"].is_unique
     assert breeds.iloc[0]["breed"] == "French Bulldog"
     assert list(breeds["rank"][:100]) == list(range(1, 101))
@@ -82,7 +82,7 @@ def test_face_photo_gives_a_sharp_enough_copy_and_its_crop(tmp_path):
 
 def test_empty_sightings_give_an_empty_life_list():
     life = logic.life_list(logic.load_breeds(), logic.sightings_frame([]))
-    assert len(life) == 165
+    assert len(life) == 191
     assert (life["times_seen"] == 0).all()
 
 
@@ -116,9 +116,9 @@ def _sample_life():
 
 def test_filter_life_list_by_collected_or_missing():
     life = _sample_life()
-    assert len(logic.filter_life_list(life, "All")) == 165
+    assert len(logic.filter_life_list(life, "All")) == 191
     assert set(logic.filter_life_list(life, "Collected")["breed"]) == {"Beagle", "Pug"}
-    assert len(logic.filter_life_list(life, "Still to find")) == 163
+    assert len(logic.filter_life_list(life, "Still to find")) == 189
 
 
 def test_filter_life_list_search_is_case_insensitive_and_literal():
@@ -339,7 +339,7 @@ def sightings_of(*rows: tuple[str, str]):
 
 def test_no_sightings_means_no_badges():
     progress = logic.badge_progress(sightings_of())
-    assert [p.badge.goal for p in progress] == [1, *range(5, 101, 5), 110, 120, 130, 140, 150, 160, 165]
+    assert [p.badge.goal for p in progress] == [1, *range(5, 101, 5), 110, 120, 130, 140, 150, 160, 165, 170, 180, 190, 191]
     assert not any(p.earned for p in progress)
     assert logic.next_badge(progress).badge.name == "First lifer"
     assert logic.next_badge(progress).to_go == 1

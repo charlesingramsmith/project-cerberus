@@ -740,7 +740,7 @@ def resume_saved_sign_in(report: dict | None):
 def auth_screen():
     st.markdown(logo_html(), unsafe_allow_html=True)
     st.title("Derlin")
-    st.write("Spot dogs. Collect breeds. Can you find all 165?")
+    st.write("Spot dogs. Collect breeds. Can you find all 191?")
     if backend.demo:
         st.warning(DEMO_NOTICE)
     notice = st.session_state.pop("auth_notice", None)

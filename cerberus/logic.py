@@ -30,17 +30,22 @@ SIGHTING_COLUMNS = ["id", "breed", "seen_on", "location", "dog_name", "notes", "
                     "dog_ids"]  # dog_ids: the dog profiles tagged in it
 
 
-# Verified breeds added on 5 Dec 2026 that still need a photo (scripts/fetch_breed_photos.py)
+# Verified breeds added on 5 and 7 Dec 2026 that still need a photo (scripts/fetch_breed_photos.py)
 # and a face crop (scripts/face_cropper.py), both run on the owner's PC because Wikimedia isn't
 # reachable from the cloud sandbox. They show without a photo until then. Delete each name
 # from here once its photo and crop are in data/; tests skip only these names.
 BREEDS_AWAITING_PHOTO = (
-    "American Bulldog", "American Bully", "Bearded Collie", "Bracco Italiano", "Field Spaniel",
-    "German Spitz", "Greyhound", "Hungarian Wirehaired Vizsla", "Italian Spinone",
-    "Jack Russell Terrier", "Japanese Akita", "Lancashire Heeler", "Lurcher",
-    "Manchester Terrier", "Miniature Bull Terrier", "Parson Russell Terrier",
-    "Patterdale Terrier", "Petit Basset Griffon Vendéen", "Pointer", "Skye Terrier",
-    "Smooth Fox Terrier", "Spanish Water Dog", "Tibetan Spaniel", "Welsh Terrier",
+    "American Bulldog", "American Bully", "American Foxhound", "Azawakh", "Bearded Collie",
+    "Beauceron", "Belgian Tervuren", "Boerboel", "Bolognese", "Bracco Italiano", "Canaan Dog",
+    "Cesky Terrier", "Dogo Argentino", "Eurasier", "Field Spaniel", "Finnish Lapphund",
+    "German Spitz", "Glen of Imaal Terrier", "Greyhound", "Harrier", "Hovawart",
+    "Hungarian Wirehaired Vizsla", "Icelandic Sheepdog", "Italian Spinone",
+    "Jack Russell Terrier", "Japanese Akita", "Japanese Spitz", "Kooikerhondje",
+    "Lancashire Heeler", "Large Munsterlander", "Lurcher", "Löwchen", "Manchester Terrier",
+    "Miniature Bull Terrier", "Neapolitan Mastiff", "Parson Russell Terrier",
+    "Patterdale Terrier", "Petit Basset Griffon Vendéen", "Pharaoh Hound", "Pointer",
+    "Presa Canario", "Puli", "Pumi", "Skye Terrier", "Sloughi", "Smooth Fox Terrier",
+    "Spanish Water Dog", "Swedish Vallhund", "Tibetan Spaniel", "Welsh Terrier",
 )
 
 
@@ -381,7 +386,7 @@ def clean_breed(text: str | None, known: Iterable[str] = ()) -> str:
 # A cross (a dog whose parents are two different breeds) is logged with its breed written
 # as "Breed A x Breed B", so it reads the same everywhere (Social, Profile) with no extra
 # database column. The first sighting of each cross is a lifer, but crosses don't count
-# towards badges or the "of 165 breeds" total (those are for verified breeds). They get
+# towards badges or the "of 191 breeds" total (those are for verified breeds). They get
 # their own "Crosses" list on the life list.
 
 CROSS = "Cross breed"
@@ -1004,7 +1009,7 @@ class Badge:
         return BADGE_TRACKS[self.track][1]
 
 
-# The lifer ladder: your first lifer, one every 5 up to 100, then every 10 up to every breed (165). Keys are
+# The lifer ladder: your first lifer, one every 5 up to 100, then every 10 up to every breed (191). Keys are
 # stable ids ("breeds-<goal>", from when it counted breeds), so names and icons can change
 # without anyone losing a badge.
 BADGES = (
@@ -1035,17 +1040,21 @@ BADGES = (
     Badge("breeds-140", "gem", "Hidden gem", 140),
     Badge("breeds-150", "binoculars", "Field naturalist", 150),
     Badge("breeds-160", "notebook", "Well-thumbed notebook", 160),
-    Badge("breeds-165", "crown", "Leader of the pack", 165),
+    Badge("breeds-165", "sparkle", "Breed buff", 165),
+    Badge("breeds-170", "magnifier", "Keen eye", 170),
+    Badge("breeds-180", "camera", "Shutterbug", 180),
+    Badge("breeds-190", "bulb", "Bright idea", 190),
+    Badge("breeds-191", "crown", "Leader of the pack", 191),
 )
 
-# Purebreds: fewer and rarer. The last one is for every verified breed (165; a test checks
+# Purebreds: fewer and rarer. The last one is for every verified breed (191; a test checks
 # it matches data/breeds.csv). Shown with a plum ring so they stand out.
 PUREBRED_BADGES = (
     Badge("pure-10", "rosette", "Pedigree pal", 10, PUREBRED),
     Badge("pure-25", "medal", "Best of breed", 25, PUREBRED),
     Badge("pure-50", "first", "Show champion", 50, PUREBRED),
     Badge("pure-100", "trophy", "Purebred century", 100, PUREBRED),
-    Badge("pure-165", "crown", "Breed master", 165, PUREBRED),
+    Badge("pure-191", "crown", "Breed master", 191, PUREBRED),
 )
 
 # Crosses: each counts something different (see _badge_events).
