@@ -6,6 +6,11 @@ Version numbers are `MAJOR.MINOR.PATCH`: a new feature bumps MINOR (0.5.0 → 0.
 
 Each entry is a heading `## <version> - <YYYY-MM-DD> - <short title>` followed by `- ` bullet lines.
 
+## 0.50.0 - 2026-12-07 - Photo ID knows 181 breeds
+- Photo ID now knows 181 of our 191 breeds, up from 114. New ones include the Greyhound, Dachshund, Jack Russell Terrier, Bulldog, Cocker Spaniel and Shiba Inu.
+- Its guesses are better too: on test photos it hadn't seen, the right breed was in its top 3 about 95% of the time.
+- Still to come: the Lurcher, Patterdale Terrier, American Bully and a few others, plus crosses.
+
 ## 0.49.1 - 2026-12-07 - Dog of the day tap fixed
 - Tapping the Dog of the day now really jumps to the Life list and opens that breed's card.
 

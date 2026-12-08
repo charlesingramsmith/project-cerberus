@@ -22,6 +22,7 @@ BREED_INFO_CSV = ROOT / "data" / "breed_info.csv"
 BREED_PHOTOS_CSV = ROOT / "data" / "breed_photos.csv"
 BREED_FACES_CSV = ROOT / "data" / "breed_faces.csv"
 PHOTO_ID_BREEDS_CSV = ROOT / "data" / "photo_id_breeds.csv"
+PHOTO_ID_HEAD_CSV = ROOT / "data" / "photo_id_head.csv"
 PRIVACY_MD = ROOT / "legal" / "privacy.md"
 TERMS_MD = ROOT / "legal" / "terms.md"
 PHOTO_ID_MODEL = ROOT / "models" / "dog_breeds.onnx"
@@ -263,11 +264,14 @@ def photo_path(user_id: str, photo_id: str) -> str:
 
 
 # --- Photo ID: breed suggestions from a photo -------------------------------------------
-# A small ready-made image model (models/dog_breeds.onnx, MobileNetV3 trained on ImageNet,
-# whose 1,000 things include 118 dog breeds) looks at the photo. data/photo_id_breeds.csv
-# lists the model's dog classes and which of our breeds each one is (blank if we don't
-# list that breed). cerberus/photo_id.py runs the model; these functions do the rest.
-# The model only suggests: the member always picks the breed.
+# models/dog_breeds.onnx looks at the photo (made by scripts/train_photo_id_model.py). It is
+# a small ready-made image model (MobileNetV3 trained on ImageNet, whose 1,000 things
+# include 118 dog breeds) with our own "breed layer" on top, trained on photos of our
+# breeds. It gives two sets of scores: the 1,000 ImageNet ones (data/photo_id_breeds.csv
+# says which dog class is which of our breeds, blank if we don't list it) and one per
+# breed in our layer (data/photo_id_head.csv). The ImageNet ones decide whether there's a
+# dog at all; the breed scores mix both. cerberus/photo_id.py runs the model; these
+# functions do the rest. The model only suggests: the member always picks the breed.
 
 PHOTO_ID_SIZE = 224  # px: the model looks at a 224 x 224 square
 LIKELY = 0.7  # a guess this sure is "Very likely"
@@ -275,6 +279,10 @@ POSSIBLE = 0.3  # ... this sure "Possible", below it "Long shot". The best guess
 # shown, however weak, so a poor guess just gets the "Long shot" label.
 MIN_DOG = 0.25  # how sure the model must be that there's a dog at all
 MIN_SHOWN = 0.05  # guesses below this aren't worth showing
+IMAGENET_SHARE = 0.2  # how much the ImageNet dog classes count next to our breed layer.
+# A little helps breeds the layer has no photos for (Pomeranian, Keeshond...) without
+# drowning out breeds only the layer knows (Greyhound, Dachshund...): with 0.2, held-out
+# photos had the right breed in the top 3 about 95% of the time.
 
 
 @dataclass(frozen=True)
@@ -297,15 +305,29 @@ def load_photo_id_breeds(text: str) -> dict[int, str]:
     return {int(row.class_id): row.breed.strip() for row in frame.itertuples()}
 
 
+def load_photo_id_head(text: str) -> list[str]:
+    """Parse data/photo_id_head.csv: our breed layer's breeds, in the order of its scores."""
+    frame = pd.read_csv(io.StringIO(text), dtype={"breed": str}, keep_default_na=False)
+    if list(frame["index"]) != list(range(len(frame))):
+        raise ValueError("photo_id_head.csv must list the layer's breeds in order")
+    return [b.strip() for b in frame["breed"]]
+
+
 def confidence_label(score: float) -> str:
     return "Very likely" if score >= LIKELY else "Possible" if score >= POSSIBLE else "Long shot"
 
 
-def breed_guesses(probs, class_breeds: dict[int, str], top: int = 3) -> PhotoGuesses:
-    """Turn the model's scores for each class (probabilities adding up to 1) into our top
-    breed guesses. Classes for the same breed add up (toy, miniature and standard
-    poodle are all Poodle). Scores are shares of the dog classes only, so a clear photo
-    of a Beagle scores near 1 for Beagle however much else is in the picture."""
+def breed_guesses(probs, class_breeds: dict[int, str], top: int = 3,
+                  head=None, head_breeds: list[str] | tuple = ()) -> PhotoGuesses:
+    """Turn the model's scores into our top breed guesses.
+
+    probs are its 1,000 ImageNet scores (adding up to 1). If too little of them went to
+    dog classes, there's no dog. Classes for the same breed add up (toy, miniature and
+    standard poodle are all Poodle), as shares of the dog classes only, so a clear photo
+    of a Beagle scores near 1 for Beagle however much else is in the picture.
+    head (optional) is our breed layer's scores, one per name in head_breeds, adding up
+    to 1. Then each breed's score is IMAGENET_SHARE of its ImageNet share plus the rest
+    of its layer score."""
     dog = float(sum(probs[i] for i in class_breeds))
     if dog < MIN_DOG:
         return PhotoGuesses(False, ())
@@ -313,6 +335,10 @@ def breed_guesses(probs, class_breeds: dict[int, str], top: int = 3) -> PhotoGue
     for i, breed in class_breeds.items():
         if breed:
             scores[breed] = scores.get(breed, 0.0) + float(probs[i]) / dog
+    if head is not None:
+        scores = {b: s * IMAGENET_SHARE for b, s in scores.items()}
+        for breed, score in zip(head_breeds, head):
+            scores[breed] = scores.get(breed, 0.0) + float(score) * (1 - IMAGENET_SHARE)
     best = sorted(scores, key=scores.get, reverse=True)[:top]
     if not best:
         return PhotoGuesses(True, ())

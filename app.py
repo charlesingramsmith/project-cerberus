@@ -1101,7 +1101,8 @@ def photo_id_suggestions(photo: bytes):
     """Photo ID: the model's top breed guesses for this photo, as buttons that fill in
     the breed. It only suggests; the member checks and can pick any breed instead."""
     model = load_photo_id(file_version(
-        logic.PHOTO_ID_MODEL, logic.PHOTO_ID_BREEDS_CSV, CERBERUS_DIR / "photo_id.py"))
+        logic.PHOTO_ID_MODEL, logic.PHOTO_ID_BREEDS_CSV, logic.PHOTO_ID_HEAD_CSV,
+        CERBERUS_DIR / "photo_id.py"))
     if model is None:
         return
     digest = hashlib.sha256(photo).hexdigest()
@@ -1140,7 +1141,7 @@ def photo_id_suggestions(photo: bytes):
                 st.button("Picked" if chosen else "Pick", key=f"photo_id_pick_{i}",
                           type="primary" if chosen else "secondary",
                           on_click=pick_breed, args=(guess.breed,))
-        known = len({b for b in model.class_breeds.values() if b})
+        known = len(model.known_breeds & set(listed))
         st.caption(f"Compare each breed's photo with yours and pick the one that matches, "
                    f"then check it. Photo ID knows {known} "
                    f"of our {len(listed)} breeds so far, so it can't suggest the others yet.")
